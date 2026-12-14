@@ -21,12 +21,18 @@ async function deliver(current,secret,seen,send=(...a)=>push.sendNotification(..
 }
 async function main(){
  const file='feed.json'
- const seen=new Set(fs.existsSync(file)?JSON.parse(fs.readFileSync(file)).seen:[])
+ const previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{}
+ const seen=new Set(previous.seen||[])
+ const sanbon=sites.find(s=>s.name==='원광대학교산본병원')
+ if(sanbon)sanbon.url='https://www.wmcsb.co.kr/bbs/board.php?bo_table=recruit_02_01_01'
  const current=sites.map(s=>({...s,status:'조회 실패'}))
  if(process.argv[2]!=='send'){
- const skip='원광대학교산본병원'
- const index=sites.findIndex(s=>s.name===skip)
- if(index>=0){current[index].status='접근 제한 · 수집 제외';sites.splice(index,1)}
+ const blocked=previous.sites?.find(s=>s.url===sanbon?.url&&s.status==='접근 거부 (403)')
+ if(sanbon&&blocked){
+ const index=sites.indexOf(sanbon)
+ current[index]={...sanbon,status:blocked.status}
+ sites.splice(index,1)
+ }
  await scan(s=>{
  if(s.rows)s.rows=s.rows.filter(active)
  if(s.status==='후보 발견'&&!s.rows.length)s.status='첫 화면 조회'
@@ -42,3 +48,4 @@ async function main(){
 }
 if(require.main===module)main()
 module.exports=deliver
+
