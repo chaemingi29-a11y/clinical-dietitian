@@ -1,5 +1,31 @@
 const {chromium}=require('playwright-core'),fs=require('fs')
 const sites=Array.from(fs.readFileSync('hospital-jobs.md','utf8').matchAll(/\[(.*?)\]\((https:.*?)\)/g),([,name,url])=>({name,url}))
+const boards={
+ '서울대학교병원':['https://www.snuh.org/about/news/recruit/recruList.do?pageIndex=1','tr a[href*="recruView.do"]'],
+ '서울특별시보라매병원':['https://www.brmh.org/job/list.do','tr a[href*="view.do"]']
+}
+async function readList(p,site){
+ const board=boards[site.name]
+ let last
+ for(const url of board?[site.url,board[0]]:[site.url]){
+ try{
+ const r=await p.goto(url,{waitUntil:'domcontentloaded',timeout:board?35000:25000})
+ if(!r?.ok())throw Error('HTTP '+(r?.status()||0))
+ const fallback=url!==site.url
+ if(fallback)await p.locator(board[1]).first().waitFor({state:'attached',timeout:7000})
+ else await p.waitForTimeout(3500)
+ const body=await p.locator('body').innerText({timeout:4000})
+ if(board&&!fallback&&!/접수\s*(마감|중|기간)|채용공고가 없|모집/.test(body))throw Error('No listing')
+ return {body,fallback}
+ }catch(e){
+ const code=e.message.match(/net::ERR_[A-Z_]+|HTTP \d+/)?.[0]
+ last=code==='HTTP 403'?'접근 거부 (403)':code|| (e.name==='TimeoutError'?'조회 시간 초과':'목록 확인 필요')
+ console.log(site.name,new URL(url).hostname,last)
+ }
+ }
+ return {error:last}
+}
+
 async function scan(report){
  const b=await chromium.launch({channel:process.platform==='win32'?'msedge':undefined,headless:true})
  try{
@@ -8,10 +34,8 @@ async function scan(report){
  while(q.length){
  const site=q.shift(),context=await b.newContext({locale:'ko-KR'}),p=await context.newPage()
  try{
- const response=await p.goto(site.url,{waitUntil:'domcontentloaded',timeout:25000})
- if(response && !response.ok()){report({...site,status:response.status()===403?'접근 거부 (403)':'HTTP '+response.status()});continue}
- await p.waitForTimeout(3500)
- const body=await p.locator('body').innerText({timeout:4000})
+ const {body,fallback,error}=await readList(p,site)
+ if(error){report({...site,status:error});continue}
  if(require.main===module)console.log(site.name,body.replace(/\s+/g,' ').slice(0,170))
  const candidates=await p.evaluate(()=>{
  const out=new Map()
@@ -28,7 +52,8 @@ async function scan(report){
  return [...out.values()].filter(x=>![...out.keys()].some(y=>y!==x.title&&y.includes(x.title)))
  })
  const {rows,checked,skipped}=await require('./clinical').clinicalOnly(p,candidates.filter(r=>!/(^|\s)마감(\s|$)/.test(r.title)))
- report({...site,rows,checked,skipped,status:rows.length?'후보 발견':/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
+ if(fallback)console.log(site.name,'공식 게시판',checked,skipped)
+ report({...site,rows,checked,skipped,...(fallback?{source:p.url()}:{}),status:rows.length?'후보 발견':fallback||/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
  }catch(e){report({...site,status:e.name==='TimeoutError'?'조회 시간 초과':'조회 실패'});if(require.main===module)console.log(site.name,e.message.slice(0,80))}
  finally{await context.close()}
  }
@@ -37,6 +62,7 @@ async function scan(report){
 }
 module.exports={sites,scan}
 if(require.main===module)scan(s=>{if(s.rows?.length)console.log(s.rows)})
+
 
 
 
