@@ -1,0 +1,40 @@
+function candidate(title){
+ const s=title.replace(/\s/g,'')
+ if(/접수종료|접수마감|채용마감|마감완료|합격자|결과발표|D\+\d|^마감/.test(s)||/(^|\s)마감(\s|$)/.test(title))return false
+ if(/영양사|임상영양/.test(s))return true
+ if(/조리원|영양원|배식|취사|조리사/.test(s))return false
+ if(/영양팀|영양과|영양실|영양관리|영양지원/.test(s))return true
+ if(/간호사|간호직|의사직|전공의|약사|치료사|방사선사|임상병리사|교수|보안원|간호조무사/.test(s)&&!/[외등]\d*개?직|다수직종/.test(s))return false
+ return /(?:직원|인력|인재|일반직|보건직|의료기사직|전문직|기술직|정규직|계약직|신입|경력직|신규|각부문|각직종|다직종|통합|공개|수시|상시|정기|블라인드|년(?:도)?|분기|상반기|하반기).{0,32}(?:채용|모집|공채)|(?:채용|모집).{0,12}(?:직원|인력|인재|일반직|보건직|정규직|계약직)|공채공고/.test(s)
+}
+function matches(text,detail=false){
+ const s=text.replace(/[ \t\u00a0]/g,'')
+ const role='임상영양사(?![(【:：]*(?:자격|면허|우대|경력자우대|소지|보유|필수|제외|인턴수련|수련생))'
+ if(!detail)return new RegExp('(?<!우대[:：])(?<!우대사항[:：])'+role).test(s)
+ const prefix='(?:모집(?:분야|직종|직무|부문|인원)|채용(?:분야|직종|직무|부문)|직종|직무명|모집직급)[\\s:：·-]*(?:(?:영양팀|계약직|정규직|보건직)[:：·/-]*){0,2}'
+ return new RegExp(prefix+role+'|'+role+'(?:\\((?:계약직|정규직|신입|경력)\\))?(?:채용|모집|[0-9○Oo]+명)').test(s)
+}
+async function clinicalOnly(page,rows){
+ const result=[],seen=new Set()
+ let checked=0,skipped=0
+ for(const row of rows){
+ if(!candidate(row.title))continue
+ if(matches(row.title)){result.push({...row,clinical:true});continue}
+ if(!row.url||new URL(row.url).origin!==new URL(page.url()).origin||row.url===page.url()){skipped++;continue}
+ if(seen.has(row.url))continue
+ seen.add(row.url)
+ const detail=await page.context().newPage()
+ try{
+ const response=await detail.goto(row.url,{waitUntil:'domcontentloaded',timeout:12000})
+ await detail.waitForTimeout(1200)
+ if(!response?.ok()||detail.url()===page.url()){skipped++;continue}
+ const body=await detail.locator('body').innerText({timeout:3000})
+ if(!body.trim()){skipped++;continue}
+ checked++
+ if(matches(body,true)&&!/접수\s*종료|채용\s*마감/.test(body))result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
+ }catch{skipped++}finally{await detail.close()}
+ }
+ return {rows:result,checked,skipped}
+}
+module.exports={matches,clinicalOnly,candidate}
+

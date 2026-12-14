@@ -1,0 +1,45 @@
+name: Clinical dietitian
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: [feed.json]
+permissions:
+  contents: write
+concurrency:
+  group: clinical
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - run: node clinical.test.js && node cloud.js
+      - id: notify
+        continue-on-error: true
+        run: node cloud.js send
+        env:
+          IOS_PUSH: ${{ secrets.IOS_PUSH }}
+      - name: Save public results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add feed.json
+          git commit -m "Update hospital listings"
+          gh auth setup-git
+          git push origin HEAD:main
+      - if: steps.notify.outcome == 'failure'
+        run: exit 1
