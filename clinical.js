@@ -1,5 +1,6 @@
 function candidate(title){
  const s=title.replace(/\s/g,'')
+ if(/병원소개.*인사제도.*(?:자주묻는질문|채용프로세스)/.test(s))return false
  if(/접수종료|접수마감|채용마감|마감완료|합격자|결과발표|D\+\d|^마감/.test(s)||/(^|\s)마감(\s|$)/.test(title))return false
  if(/영양사|임상영양/.test(s))return true
  if(/조리원|영양원|배식|취사|조리사/.test(s))return false
@@ -37,4 +38,5 @@ async function clinicalOnly(page,rows){
  return {rows:result,checked,skipped}
 }
 module.exports={matches,clinicalOnly,candidate}
+
 
