@@ -5,23 +5,9 @@ function classify(title,body,posted,now=Date.now()){
  const t=compact(title),b=body.replace(/[ \t\u00a0]/g,'')
  if(/수련영양사|연수영양사|수련생|교육생|모집종료|채용완료|접수종료|마감되었습니다/.test(t+b))return 'exclude'
  if(!matches(t)&&!matches(b,true))return 'exclude'
- const lines=[t,...b.replace(/((?:접수|모집|지원|응시)기간)\s*\n/g,'$1 ').split(/\r?\n/)].filter(x=>/접수|응시기간|지원기간|공고기간|모집기간|마감|까지/.test(x)&&!/근무|계약기간|등록일|면접일|휴직대체|임용|재직/.test(x))
- const date=/(?:((?:20)?\d{2})[.년/-])?(\d{1,2})[.월/-](\d{1,2})(?:일|\.)?(?:\([월화수목금토일]\))?(오전|오후)?(?:(\d{1,2})(?:시|:)(\d{2})?)?/g
- for(const line of lines){
-  if(/채용시(?:까지|마감)|충원시까지/.test(line))return 'open'
-  const dates=[...line.matchAll(date)]
-  if(!dates.length)continue
-  const [,year,m,d,ampm,h,min]=dates.at(-1)
-  let y=year?Number(year.length===2?'20'+year:year):Number(posted.slice(0,4))
-  if(!year&&posted.slice(5,7)==='12'&&Number(m)===1)y++
-  let hour=h?+h:23
-  if(ampm)hour=hour%12+(ampm==='오후'?12:0)
-  if(+m>12||+m<1||+d>31||+d<1)continue
-  const end=Date.UTC(y,+m-1,+d,hour-9,min?+min:h?0:59,59)
-  if(dates.length===1&&/[~∼]$/.test(line))continue
-  return now>end?'closed':'active'
- }
- return 'unknown'
+ const dates=require('./history').schedule(title,body,posted,now)
+ if(dates.open)return 'open'
+ return dates.expiresAt?(now>=dates.expiresAt?'closed':'active'):'unknown'
 }
 async function collect(page,site){
  const sel='a[href*="Mode=view"][href*="boardID=www15"]'
@@ -48,10 +34,10 @@ async function collect(page,site){
    checked++
    const url='https://p.korscn.or.kr/main/sub.html?Mode=view&boardID=www15&num='+id+'&page=1'
    samples.push({title:({closed:'[접수 종료] ',open:'[채용 시까지] ',unknown:'[기간 미확인] ',exclude:'[직종 제외] ',active:'[모집] '})[state]+item.title,url})
-   if(state!=='active'&&state!=='open')continue
+   if(state==='closed'||state==='exclude')continue
    const links=[...body.matchAll(/https:\/\/[^\s<>"']+/g)].map(m=>m[0]).concat(await page.locator('a[href^="https://"]').evaluateAll(as=>as.map(a=>a.href)))
    const source=links.find(x=>/recruit|jobnotice|\/job\/|\/career\/jobs/.test(x)&&!x.includes('korscn.or.kr'))
-   rows.push({title:(state==='open'?'[채용 시까지 · 접수 여부 확인] ':'')+item.title,url,clinical:true,fixedDeadline:state==='active',source,posted:item.posted})
+   rows.push({title:(state==='open'?'[채용 시까지 · 접수 여부 확인] ':'')+item.title,url,clinical:true,source,...require('./history').schedule(item.title,body,item.posted)})
   }catch{skipped++}
  }
  return {...site,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}

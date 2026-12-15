@@ -65,7 +65,9 @@ public class Main extends Activity {
    public void afterTextChanged(android.text.Editable x){}
   });
  }
- public void onResume(){super.onResume();load();}
+ final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
+ public void onResume(){super.onResume();load();list.postDelayed(expiryCheck,60000);}
+ public void onPause(){list.removeCallbacks(expiryCheck);super.onPause();}
  void load(){
   if(loading)return;loading=true;draw();
   Poll.worker.execute(()->{boolean error=false;try{Poll.sync(getApplicationContext());}catch(Exception e){error=true;}
@@ -130,10 +132,10 @@ public class Main extends Activity {
 
    JSONArray rows=site.optJSONArray("rows");if(rows==null)continue;
    for(int j=0;j<rows.length();j++){
-    JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical"))continue;count++;
+    JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical")||r.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis())continue;count++;
     String t=r.optString("title");
     String link=Poll.detail(site,r);
-    if(!all&&!logs&&(name+t).contains(q))card(t,name+(link==null?" · 상세 링크 미확인":" · 공고 상세 보기 ↗"),link);
+    if(!all&&!logs&&(name+t).contains(q))card(t,name+(r.has("deadline")?" · "+r.optString("deadline")+" 마감":"")+(link==null?" · 상세 링크 미확인":" · 공고 상세 보기 ↗"),link);
    }
   }
   posts.setText("임상영양사 "+count);hospitals.setText("기관  "+sites.length());
@@ -144,7 +146,7 @@ public class Main extends Activity {
   long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>5400000;
   String stamp=stamp(t);
   headline.setText(t==0?"첫 조회 준비 중":sites.length()+"개 기관 등록   ·   "+issues+"곳 확인 필요");
-  if(!all&&!logs)headline.setText("최근 7일 · 마감 제외");
+  if(!all&&!logs)headline.setText("마감까지 표시 · 기한 미정은 7일");
   JSONArray runs=feed.optJSONArray("runs");
   JSONObject last=runs==null?null:runs.optJSONObject(0);
   status.setTextColor(failed||stale?0xffa23d12:muted);

@@ -11,7 +11,7 @@ let mode=0,data
 function item(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function draw(){
  if(!data)return
- const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
+ const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).filter(r=>!r.expiresAt||r.expiresAt>Date.now()).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
  const groups=[rows.filter(r=>r.clinical),sites]
  const count=sites.filter(s=>!['첫 화면 조회','후보 발견'].includes(s.status)).length
  $('info').textContent=sites.length+'개 기관 등록 · '+(data.busy?'조회 중':count+'곳 확인 필요')
@@ -27,7 +27,7 @@ function draw(){
  const a=item('a',r.title||r.name,line);a.href=r.url;a.target='_blank';a.rel='noopener noreferrer'
  line.style.cursor='pointer';line.onclick=e=>{if(!e.target.closest('a'))a.click()}
  }else item('b',r.title+' · 상세 링크 미확인',line)
- item('span',r.title?r.name:[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
+ item('span',r.title?r.name+(r.deadline?' · '+r.deadline+' 마감':''):[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
  }
  if(!l.children.length)item('article',data.busy?'조회 중입니다':$('query').value?'검색 결과가 없습니다':'조회한 첫 화면에서 일치하는 공고를 찾지 못했습니다.',l)
  if(!data.key&&!data.busy&&data.time&&localStorage.enabled&&Notification.permission==='granted'){
@@ -73,6 +73,7 @@ else if('Notification'in window&&await Notification.requestPermission()==='grant
 else alert('브라우저 사이트 설정에서 알림을 허용해 주세요.');label();draw()}
 async function load(refresh=false){try{data=await(await fetch(refresh?'/refresh':'/data',{method:refresh?'POST':'GET'})).json();draw();await setup()}catch{$('status').textContent='연결을 확인하세요. start.cmd로 다시 실행할 수 있습니다.'}}
 $('query').oninput=draw;$('refresh').onclick=()=>load(true);label();load();setInterval(load,10000)
+setInterval(()=>{if(data)draw()},60000)
 </script></html>
 
 

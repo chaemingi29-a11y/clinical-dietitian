@@ -4,7 +4,7 @@ let busy=false
 const {eligible}=require('./history')
 function active(row){
  const {title}=row
- if(/마감완료|접수\s*종료|(^|\s)마감(\s|$)|D\+\d|종료된/.test(title)||(/조리|영양원|배식|취사/.test(title)&&!/영양\s*사/.test(title)))return false
+ if(/마감완료|접수\s*종료|(^|\s)마감(?!\s*[:：0-9])(\s|$)|D\+\d|종료된/.test(title)||(/조리|영양원|배식|취사/.test(title)&&!/영양\s*사/.test(title)))return false
  return eligible(row)
 }
 async function run(){

@@ -69,7 +69,7 @@ public class Poll extends JobService {
   for(int i=0;i<sites.length();i++){
    JSONObject s=sites.getJSONObject(i);JSONArray rows=s.optJSONArray("rows");if(rows==null)continue;
    for(int j=0;j<rows.length();j++){
-    JSONObject r=rows.getJSONObject(j);if(!r.optBoolean("clinical"))continue;
+    JSONObject r=rows.getJSONObject(j);if(!r.optBoolean("clinical")||r.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis())continue;
     String title=r.getString("title"),name=s.getString("name");
     String id=name+title.replaceAll("D-[0-9]+|D-Day|\\s","");
     if(seen.contains(id)||!enabled(c))continue;

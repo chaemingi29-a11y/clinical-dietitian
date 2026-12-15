@@ -11,7 +11,7 @@ let mode=0,data
 function item(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function draw(){
  if(!data)return
- const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
+ const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).filter(r=>!r.expiresAt||r.expiresAt>Date.now()).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
  const groups=[rows.filter(r=>r.clinical),sites,data.runs||[]]
  const count=sites.filter(s=>!['첫 화면 조회','후보 발견'].includes(s.status)).length
  $('info').textContent=sites.length+'개 기관 등록 · '+(data.busy?'조회 중':count+'곳 확인 필요')
@@ -24,7 +24,7 @@ function draw(){
  const stale=Date.now()-data.time>5400000
  const last=data.runs?.[0]
  if(last)item('p',(stale?'수집 지연 · ':'')+'목록 확인 '+last.read+'/'+sites.length+'곳 · 본문 조회 '+last.checked+'건 · 미확인 '+last.skipped+'건',l)
-if(mode===0)item('p','오늘 포함 최근 7일 · 마감 제외',l)
+if(mode===0)item('p','마감까지 표시 · 기한 미정은 게시일 포함 7일',l)
  if(mode===2){
  item('b','최근 수집 내역',l)
  for(const run of groups[2].slice(0,8))item('aside',stamp(run.time)+' · '+(run.event==='schedule'?'예약 실행':run.event==='push'?'배포 실행':'기타 실행')+' · 본문 '+run.checked+'건 · 임상영양사 '+run.matches+'건',l)
@@ -39,7 +39,7 @@ if(mode===0)item('p','오늘 포함 최근 7일 · 마감 제외',l)
  const a=item('a',r.title||r.name,line);a.href=r.url;a.target='_blank';a.rel='noopener noreferrer'
  line.style.cursor='pointer';line.onclick=e=>{if(!e.target.closest('a'))a.click()}
  }else item('b',r.title+' · 상세 링크 미확인',line)
- item('span',r.title?r.name:[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
+ item('span',r.title?r.name+(r.deadline?' · '+r.deadline+' 마감':''):[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
  }
  if(!l.querySelector('aside'))item('article',$('query').value?'검색 결과가 없습니다':stale?'수집이 지연돼 현재 공고 유무를 확인할 수 없어요.':'확인한 범위에서 모집 중인 임상영양사 공고가 없어요. 수집 기록에서 조회 내역을 확인하세요.',l)
 }
@@ -87,6 +87,7 @@ async function load(){
  }catch{$('status').textContent='수집 결과를 불러오지 못했어요. 첫 수집은 몇 분 걸릴 수 있습니다.'}
 }
 $('query').oninput=draw;$('refresh').onclick=load;setup();load();setInterval(load,300000)
+setInterval(()=>{if(data)draw()},60000)
 </script></html>
 
 

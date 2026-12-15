@@ -1,7 +1,7 @@
 function candidate(title){
  const s=title.replace(/\s/g,'')
  if(/글로벌네비게이션|채용절차\/FAQ|병원소개.*인사제도.*(?:자주묻는질문|채용프로세스)/.test(s))return false
- if(/접수종료|접수마감|채용마감|마감완료|합격자|결과발표|D\+\d|^마감/.test(s)||/(^|\s)마감(\s|$)/.test(title))return false
+ if(/접수종료|접수마감(?![:：0-9])|채용마감(?![:：0-9])|마감완료|합격자|결과발표|D\+\d|^마감/.test(s)||/(^|\s)마감(?!\s*[:：0-9])(\s|$)/.test(title))return false
  if(/영양사|임상영양/.test(s))return true
  if(/조리원|영양원|배식|취사|조리사/.test(s))return false
  if(/영양팀|영양과|영양실|영양관리|영양지원/.test(s))return true
@@ -53,9 +53,11 @@ async function clinicalOnly(page,rows,board){
  if(!response?.ok()||!row.url){row.url=null;skipped++;continue}
  const body=await detail.locator('body').innerText({timeout:3000})
  if(!body.trim()){skipped++;continue}
+ Object.assign(row,require('./history').schedule(row.title,body))
+ if(/접수\s*(종료|마감되었습니다)|채용\s*완료|모집\s*종료/.test(body))row.closed=true
  checked++
  if(samples.length<2)samples.push({title:row.title,url:row.url})
- if(!direct&&matches(body,true)&&!/접수\s*종료|채용\s*마감/.test(body))result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
+ if(!direct&&matches(body,true)&&!row.closed)result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
  }catch{skipped++}finally{if(direct)result.push({...row,clinical:true});await detail.close()}
  }
  return {rows:result,checked,skipped,samples}
