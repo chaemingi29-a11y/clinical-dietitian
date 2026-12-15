@@ -132,7 +132,8 @@ public class Main extends Activity {
    for(int j=0;j<rows.length();j++){
     JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical"))continue;count++;
     String t=r.optString("title");
-    if(!all&&!logs&&(name+t).contains(q))card(t,name+"   ·   원문 보기 ↗",r.isNull("url")?site.optString("url"):r.optString("url"));
+    String link=Poll.detail(site,r);
+    if(!all&&!logs&&(name+t).contains(q))card(t,name+(link==null?" · 상세 링크 미확인":" · 공고 상세 보기 ↗"),link);
    }
   }
   posts.setText("임상영양사 "+count);hospitals.setText("기관  "+sites.length());

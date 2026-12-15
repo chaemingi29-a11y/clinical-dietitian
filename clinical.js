@@ -15,29 +15,51 @@ function matches(text,detail=false){
  const prefix='(?:모집(?:분야|직종|직무|부문|인원)|채용(?:분야|직종|직무|부문)|직종|직무명|모집직급)[\\s:：·-]*(?:(?:영양팀|계약직|정규직|보건직)[:：·/-]*){0,2}'
  return new RegExp(prefix+role+'|'+role+'(?:\\((?:계약직|정규직|신입|경력)\\))?(?:채용|모집|[0-9○Oo]+명)').test(s)
 }
-async function clinicalOnly(page,rows){
+function detailURL(raw,...boards){
+ try{
+ const u=new URL(raw)
+ if(u.protocol!=='https:'||u.username||u.password)return null
+ if(!u.hash.startsWith('#/'))u.hash=''
+ const key=x=>{
+ const v=new URL(x)
+ if(!v.hash.startsWith('#/'))v.hash=''
+ for(const k of [...v.searchParams.keys()])if(/^(page|p|pageIndex|pageNo|cPage|pageSize|pageNum|searchWord)$/i.test(k))v.searchParams.delete(k)
+ v.searchParams.sort()
+ return v.href.replace(/\/$/,'')
+ }
+ if(boards.filter(Boolean).some(b=>key(b)===key(u)))return null
+ if(!u.hash&&/\/(?:[^/]*list(?:\.do|\.jsp)?|home|main\.do|career|jobs?)\/?$/i.test(u.pathname)&&!/[?&](?:id|no|seq|jobnoticeSn|idx|num)=/i.test(u.search))return null
+ return u.href
+ }catch{return null}
+}
+async function clinicalOnly(page,rows,board){
  const result=[],seen=new Set(),samples=[]
  let checked=0,skipped=0
- for(const row of rows){
+ for(const raw of rows){
+ const row={title:raw.title,url:detailURL(raw.url,page.url(),board)}
  if(!candidate(row.title))continue
- if(matches(row.title)){result.push({...row,clinical:true});continue}
+ const direct=matches(row.title)
+ if(direct&&(!row.url||new URL(row.url).origin!==new URL(page.url()).origin)){
+ result.push({...row,clinical:true});if(!row.url)skipped++;continue
+ }
  if(!row.url||new URL(row.url).origin!==new URL(page.url()).origin||row.url===page.url()){skipped++;continue}
- if(seen.has(row.url))continue
+ if(seen.has(row.url)&&!direct)continue
  seen.add(row.url)
  const detail=await page.context().newPage()
  try{
  const response=await detail.goto(row.url,{waitUntil:'domcontentloaded',timeout:12000})
  await detail.waitForTimeout(1200)
- if(!response?.ok()||detail.url()===page.url()){skipped++;continue}
+ row.url=detailURL(detail.url(),page.url(),board)
+ if(!response?.ok()||!row.url){row.url=null;skipped++;continue}
  const body=await detail.locator('body').innerText({timeout:3000})
  if(!body.trim()){skipped++;continue}
  checked++
  if(samples.length<2)samples.push({title:row.title,url:row.url})
- if(matches(body,true)&&!/접수\s*종료|채용\s*마감/.test(body))result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
- }catch{skipped++}finally{await detail.close()}
+ if(!direct&&matches(body,true)&&!/접수\s*종료|채용\s*마감/.test(body))result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
+ }catch{skipped++}finally{if(direct)result.push({...row,clinical:true});await detail.close()}
  }
  return {rows:result,checked,skipped,samples}
 }
-module.exports={matches,clinicalOnly,candidate}
+module.exports={matches,clinicalOnly,candidate,detailURL}
 
 

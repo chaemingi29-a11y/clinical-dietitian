@@ -52,12 +52,21 @@ async function scan(report){
  if(row.innerText.length>350)row=el
  const title=row.innerText.replace(/\s+/g,' ').trim()
  if(!/영양|채용|모집|공채/.test(title))continue
- const a=el.closest('a[href]')||row.querySelector('a[href]')
- out.set(title,{title,url:a?.protocol==='https:'?a.href:null,clinical:/임상\s*영양\s*사/.test(title)})
+ const links=[el.closest('a'),...row.querySelectorAll('a')].filter(Boolean)
+ let url=out.get(title)?.url
+ for(const a of links.sort((x,y)=>y.innerText.trim().length-x.innerText.trim().length)){
+ const amc=a.getAttribute('onclick')?.match(/fnDetail\(['"](\d+)['"],\s*['"](\d+)['"]/)
+ if(location.hostname==='recruit.amc.seoul.kr'&&amc){
+ url=new URL('view.do?seq='+amc[1]+'&scheduleno='+amc[2],location.href).href;break
+ }
+ if(a.protocol==='https:'&&a.href.split('#')[0]!==location.href.split('#')[0]&&a.innerText.trim()&&!/^(지원하기|입사지원|목록|바로지원)$/.test(a.innerText.trim())){url=a.href;break}
+ if(a.href.includes('#/')&&a.href!==location.href){url=a.href;break}
+ }
+ out.set(title,{title,url:url||null})
  }
  return [...out.values()].filter(x=>![...out.keys()].some(y=>y!==x.title&&y.includes(x.title)))
  })
- const {rows,checked,skipped,samples}=await require('./clinical').clinicalOnly(p,candidates.filter(r=>!/(^|\s)마감(\s|$)/.test(r.title)))
+ const {rows,checked,skipped,samples}=await require('./clinical').clinicalOnly(p,candidates.filter(r=>!/(^|\s)마감(\s|$)/.test(r.title)),site.url)
  if(fallback)console.log(site.name,'공식 게시판',checked,skipped)
  report({...site,rows,checked,skipped,samples,...(fallback?{source:p.url()}:{}),status:rows.length?'후보 발견':partial?'인크루트 공고만 조회':fallback||/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
  }catch(e){report({...site,status:e.name==='TimeoutError'?'조회 시간 초과':'조회 실패'});if(require.main===module)console.log(site.name,e.message.slice(0,80))}

@@ -28,6 +28,12 @@ public class Poll extends JobService {
   prefs(c).edit().putBoolean("enabled",enable).apply();
   return enable;
  }
+ static String detail(JSONObject s,JSONObject r){
+  String u=r.optString("url","");
+  String clean=u.replaceFirst("#$","");
+  if(!u.startsWith("https://")||clean.equals(s.optString("url"))||clean.equals(s.optString("source")))return null;
+  return u;
+ }
  static Intent open(Context c,String url){
   Uri u=Uri.parse(url);
   if("https".equals(u.getScheme())&&u.getHost()!=null)return new Intent(Intent.ACTION_VIEW,u);
@@ -67,7 +73,8 @@ public class Poll extends JobService {
     String title=r.getString("title"),name=s.getString("name");
     String id=name+title.replaceAll("D-[0-9]+|D-Day|\\s","");
     if(seen.contains(id)||!enabled(c))continue;
-    notifyUser(c,id,name,title,r.isNull("url")?s.getString("url"):r.getString("url"));
+    String link=detail(s,r);
+    notifyUser(c,id,name,title,link==null?"":link);
     seen.add(id);p.edit().putStringSet("seen",new HashSet<>(seen)).apply();
    }
   }

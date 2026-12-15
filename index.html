@@ -1,0 +1,79 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><title>영양사 채용노트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#163c36;font:15px/1.6 "Malgun Gothic",sans-serif}main{max-width:980px;margin:auto;padding:26px 5%}header,nav,aside{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:30px}b{font-size:18px}button,input{font:inherit;border:1px solid #d3e2de;border-radius:10px;background:white;color:inherit;padding:9px 14px}button{cursor:pointer;font-weight:bold}button:hover,.on{background:#137360;color:white}section{background:#103f38;color:white;padding:28px;border-radius:22px;margin-bottom:24px}h1{font-size:clamp(24px,5vw,35px);margin:5px 0}small{color:#a5ebcc}input{width:100%;margin-top:16px;font-size:16px;color:#163c36;caret-color:#086c58;background:#fff}input::placeholder{color:#536860;opacity:1}input:focus{outline:3px solid #a5ebcc;outline-offset:2px}article,aside{background:white;border:1px solid #dde8e4;padding:18px;border-radius:14px;margin:10px 0}aside{justify-content:space-between}a{color:#086c58;text-decoration:none;font-weight:bold}a:hover{text-decoration:underline}p,footer{color:#58746e;font-size:14px}footer{margin-top:22px}strong{color:#ffc979}article{text-align:center;padding:40px 16px}
+</style><main><header><b>✳ 영양사 채용노트</b><nav><button id=bell>알림 켜기</button><button id=refresh>새로고침</button></nav></header>
+<section><small>병원 채용 모니터링　 /　 30분 간격</small><h1>임상영양사 채용공고</h1><div id=info>조회 준비 중</div><input id=query placeholder="병원명 또는 공고 검색"></section>
+<nav id=tabs></nav><p id=status></p><div id=list></div>
+<footer>연결된 채용 페이지의 첫 화면에서만 찾습니다. 영양 관련 공고와 일반 공개채용 공고는 같은 사이트의 상세 링크가 있으면 본문도 확인합니다. 이미지·첨부파일·다음 페이지의 공고는 누락될 수 있으며 접수 여부는 원문에서 확인하세요. <p id="hint">실행 창과 이 탭을 열어 두면 새 임상영양사 후보를 브라우저로 알려드립니다.</p></footer></main>
+<script>
+const $=id=>document.getElementById(id)
+let mode=0,data
+function item(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function draw(){
+ if(!data)return
+ const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
+ const groups=[rows.filter(r=>r.clinical),sites]
+ const count=sites.filter(s=>!['첫 화면 조회','후보 발견'].includes(s.status)).length
+ $('info').textContent=sites.length+'개 기관 등록 · '+(data.busy?'조회 중':count+'곳 확인 필요')
+ $('tabs').replaceChildren()
+ ;['임상영양사','기관별 현황'].forEach((v,i)=>{let b=item('button',v+' '+groups[i].length,$('tabs'));b.className=i===mode?'on':'';b.onclick=()=>{mode=i;draw()}})
+ $('status').textContent=data.error||(data.busy?'공고를 확인하고 있어요…':data.time?'최근 조회 '+new Date(data.time).toLocaleString('ko-KR'):'대기 중')
+ $('refresh').disabled=data.busy
+ const l=$('list');l.replaceChildren()
+ for(const r of groups[mode]){
+ if(!(r.name+(r.title||'')).includes($('query').value.trim()))continue
+ const line=item('aside','',l)
+ if(r.url){
+ const a=item('a',r.title||r.name,line);a.href=r.url;a.target='_blank';a.rel='noopener noreferrer'
+ line.style.cursor='pointer';line.onclick=e=>{if(!e.target.closest('a'))a.click()}
+ }else item('b',r.title+' · 상세 링크 미확인',line)
+ item('span',r.title?r.name:[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
+ }
+ if(!l.children.length)item('article',data.busy?'조회 중입니다':$('query').value?'검색 결과가 없습니다':'조회한 첫 화면에서 일치하는 공고를 찾지 못했습니다.',l)
+ if(!data.key&&!data.busy&&data.time&&localStorage.enabled&&Notification.permission==='granted'){
+ const seen=new Set(JSON.parse(localStorage.seen||'[]'))
+ for(const r of groups[0]){
+ const key=r.name+r.title.replace(/D-\d+|D-Day|\s/g,'')
+ if(!seen.has(key)){const n=new Notification(r.name,{body:r.title,tag:key});if(r.url)n.onclick=()=>window.open(r.url,'_blank');seen.add(key)}
+ }
+ localStorage.seen=JSON.stringify([...seen])
+ }
+}
+let reg,ready=false
+async function setup(){
+ if(ready||!data.key)return
+ ready=true
+ $('refresh').hidden=true
+ $('hint').textContent='아이폰 Safari에서 공유 → 홈 화면에 추가 후 홈 화면에서 열어 주세요. 알림은 한 대에 연결됩니다.'
+ if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return
+ if(!('serviceWorker' in navigator)||!('PushManager' in window))return
+ await navigator.serviceWorker.register('/sw.js')
+ reg=await navigator.serviceWorker.ready
+ $('hint').textContent='알림 켜기를 누르고 연결 코드를 입력하세요. 해제하려면 아이폰 설정에서 이 앱의 알림을 꺼 주세요.'
+ $('bell').textContent=localStorage.paired?'알림 재연결':'알림 켜기'
+}
+async function pair(){
+ if(!reg)return alert($('hint').textContent)
+ try{
+ if(await Notification.requestPermission()!=='granted')return alert('아이폰 설정에서 앱 알림을 허용해 주세요.')
+ const code=prompt('서버에 설정한 연결 코드')
+ if(!code)return
+ const key=data.key.replace(/-/g,'+').replace(/_/g,'/')
+ const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key),c=>c.charCodeAt(0))})
+ const response=await fetch('/subscribe',{method:'POST',headers:{Authorization:'Bearer '+code.trim()},body:JSON.stringify(sub)})
+ if(!response.ok)return alert('연결 코드와 푸시 설정을 확인하세요.')
+ localStorage.paired='1'
+ $('bell').textContent='알림 재연결'
+ $('hint').textContent='연결 요청 완료 · 확인 알림이 도착했는지 확인하세요.'
+ }catch{alert('연결 실패 · 홈 화면 설치와 알림 권한을 확인하세요.')}
+}
+function label(){$('bell').textContent=localStorage.enabled?'알림 끄기':'알림 켜기'}
+$('bell').onclick=async()=>{if(!data)return;if(data.key)return pair();if(localStorage.enabled)delete localStorage.enabled
+else if('Notification'in window&&await Notification.requestPermission()==='granted')localStorage.enabled='1'
+else alert('브라우저 사이트 설정에서 알림을 허용해 주세요.');label();draw()}
+async function load(refresh=false){try{data=await(await fetch(refresh?'/refresh':'/data',{method:refresh?'POST':'GET'})).json();draw();await setup()}catch{$('status').textContent='연결을 확인하세요. start.cmd로 다시 실행할 수 있습니다.'}}
+$('query').oninput=draw;$('refresh').onclick=()=>load(true);label();load();setInterval(load,10000)
+</script></html>
+
+
+

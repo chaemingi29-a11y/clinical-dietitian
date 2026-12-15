@@ -19,7 +19,7 @@ function create(dir,origin,send=(...args)=>push.sendNotification(...args)){
  const key=crypto.createHash('sha256').update(s.name+row.title.replace(/D-\d+|D-Day|\s/g,'')).digest('hex')
  if(db.seen.includes(key))continue
  try{
- await send(db.sub,JSON.stringify({title:s.name,body:row.title,url:row.url||s.url,tag:key}),{TTL:1800,timeout:10000})
+ await send(db.sub,JSON.stringify({title:s.name,body:row.title,url:row.url||origin,tag:key}),{TTL:1800,timeout:10000})
  db.seen.push(key);save()
  }catch(e){
  if([404,410].includes(e.statusCode)){delete db.sub;save();return}
