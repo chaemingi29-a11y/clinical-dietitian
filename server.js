@@ -15,6 +15,7 @@ async function run(){
  if(s.status==='후보 발견'&&!s.rows.length)s.status='첫 화면 조회'
  state.sites[sites.indexOf(sites.find(x=>x.url===s.url))]={...s,time:Date.now()}
  })
+ require('./society').dedup(state.sites)
  state.time=Date.now()
  delete state.error
  fs.writeFileSync('results.json',JSON.stringify(state,null,2))

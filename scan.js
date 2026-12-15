@@ -38,6 +38,7 @@ async function scan(report){
  try{
  const {body,fallback,partial,error}=await readList(p,site)
  if(error){report({...site,status:error});continue}
+ if(site.name===require('./society').name){report(await require('./society').collect(p,site));continue}
  if(require.main===module)console.log(site.name,body.replace(/\s+/g,' ').slice(0,170))
  const candidates=await p.evaluate(()=>{
  if(location.pathname.startsWith('/snuh/job/')&&location.hostname==='recruit.incruit.com'){

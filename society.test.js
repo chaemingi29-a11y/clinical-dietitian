@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict')
+const {classify,dedup,name}=require('./society')
+const job='임상영양사 채용'
+const check=(t,b,s)=>assert.equal(classify(t,b,'2026-11-11',Date.parse('2026-12-15T09:00:00+09:00')),s)
+check(job,'휴직대체 근무로 최대 28.01.03까지 근무 가능\n모집기간\n2026년 11월 9일 - 2026년 11월 15일 23:00까지','closed')
+check(job,'응시기간 : 2026년 11월 25일(수)~ 채용시까지','open')
+check(job,'근무기간 2026.12.30 ~ 2027.04.30\n접수기간 : 2026.12.09(수)','closed')
+check(job,'접수기간 : 2026.12.09(수) ~ 2026.12.16(수)','active')
+check('수련영양사 모집','임상영양사 모집\n채용시까지','exclude')
+check('영양사 채용','임상영양사 자격증 우대\n채용시까지','exclude')
+check(job,'이메일 접수','unknown')
+const board={name,rows:[{title:job,source:'https://example.org/1'}]}
+dedup([board,{name:'병원',rows:[{title:job,url:'https://example.org/1'}]}])
+assert.equal(board.rows.length,0)
+console.log('society PASS')

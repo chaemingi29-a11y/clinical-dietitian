@@ -1,4 +1,4 @@
-# 병원 채용 링크 23개
+# 병원 23곳 및 학회 구인구직 게시판
 
 기관명은 일부 주소를 바탕으로 추정했습니다. 페이지 제목 확인 여부와 실제 공고 게시 여부는 다를 수 있습니다.
 
@@ -27,4 +27,4 @@
 | [중앙보훈병원](https://www.bohun.or.kr/seoul/na/ntt/selectNttList.do?mi=32253&bbsId=1158) | 페이지 제목 확인 |
 | [차병원·차바이오그룹](https://recruit.chamc.co.kr/page.ckd#/recruit/announcement) | 페이지 제목 확인 |
 | [인제대학교백병원](https://www.paik.ac.kr/recruit/user/job/list.do?menuNo=2400004) | 접속 확인 불가 |
-
+| [한국임상영양학회](https://p.korscn.or.kr/main/sub.html?boardID=www15) | 공개 구인구직 게시판 |

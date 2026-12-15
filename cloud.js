@@ -38,6 +38,7 @@ async function main(){
  if(s.status==='후보 발견'&&!s.rows.length)s.status='첫 화면 조회'
  current[current.findIndex(x=>x.url===s.url)]=s
  })
+ require('./society').dedup(current)
  const time=Date.now()
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
