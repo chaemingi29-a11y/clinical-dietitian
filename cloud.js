@@ -38,13 +38,29 @@ async function main(){
  if(s.status==='후보 발견'&&!s.rows.length)s.status='첫 화면 조회'
  current[current.findIndex(x=>x.url===s.url)]=s
  })
- fs.writeFileSync(file,JSON.stringify({sites:current,time:Date.now(),seen:[...seen]}))
+ const time=Date.now()
+ const runs=[...(previous.runs||[])]
+ if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
+ runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
+ const history=previous.history||[{name:'경희의료원',title:'영양팀 임상영양사 계약직 신입직원 모집',url:'https://recruit.incruit.com/khmc/job/2612030002',label:'2026.12.09 마감 · 원문 확인'}]
+ for(const s of current)for(const r of s.rows||[]){
+ const url=r.url||s.url
+ const id=hash(s.name+r.title.replace(/D-\d+|D-Day|\s/g,''))
+ let item=history.find(x=>x.id===id)
+ if(!item){item={id,name:s.name,title:r.title,url};history.unshift(item)}
+ item.last=time
+ }
+ fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48),history:history.slice(0,60)}))
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))
  try{await deliver(feed.sites,process.env.IOS_PUSH,seen)}
  catch(e){console.error('Push failed. Check IOS_PUSH.',Number(e.statusCode)||0);process.exitCode=1}
  finally{fs.writeFileSync(file,JSON.stringify({...feed,seen:[...seen]}))}
+}
+function summary(sites,time,event){
+ const sum=f=>sites.reduce((n,s)=>n+f(s),0)
+ return {time,event,read:sum(s=>Number(['첫 화면 조회','후보 발견'].includes(s.status))),checked:sum(s=>s.checked||0),skipped:sum(s=>s.skipped||0),matches:sum(s=>s.rows?.length||0)}
 }
 if(require.main===module)main()
 module.exports=deliver

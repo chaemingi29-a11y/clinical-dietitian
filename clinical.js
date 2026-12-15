@@ -16,7 +16,7 @@ function matches(text,detail=false){
  return new RegExp(prefix+role+'|'+role+'(?:\\((?:계약직|정규직|신입|경력)\\))?(?:채용|모집|[0-9○Oo]+명)').test(s)
 }
 async function clinicalOnly(page,rows){
- const result=[],seen=new Set()
+ const result=[],seen=new Set(),samples=[]
  let checked=0,skipped=0
  for(const row of rows){
  if(!candidate(row.title))continue
@@ -32,10 +32,11 @@ async function clinicalOnly(page,rows){
  const body=await detail.locator('body').innerText({timeout:3000})
  if(!body.trim()){skipped++;continue}
  checked++
+ if(samples.length<2)samples.push({title:row.title,url:row.url})
  if(matches(body,true)&&!/접수\s*종료|채용\s*마감/.test(body))result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
  }catch{skipped++}finally{await detail.close()}
  }
- return {rows:result,checked,skipped}
+ return {rows:result,checked,skipped,samples}
 }
 module.exports={matches,clinicalOnly,candidate}
 
