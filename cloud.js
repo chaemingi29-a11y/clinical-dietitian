@@ -43,7 +43,9 @@ async function main(){
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
- fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48)}))
+ const trial=fs.existsSync('device-trial.json')?JSON.parse(fs.readFileSync('device-trial.json')):null
+ const deviceTrial=trial&&trial.expiresAt>time?trial:undefined
+ fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48),deviceTrial}))
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))

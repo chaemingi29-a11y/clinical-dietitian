@@ -50,7 +50,8 @@ public class Poll extends JobService {
   try{return new JSONObject(prefs(c).getString("feed","{}"));}catch(Exception e){return new JSONObject();}
  }
 
- static void sync(Context c)throws Exception{
+ static void sync(Context c)throws Exception{sync(c,false);}
+ static void sync(Context c,boolean background)throws Exception{
   HttpURLConnection conn=(HttpURLConnection)new URL(FEED+"?t="+System.currentTimeMillis()/60000).openConnection();
   conn.setConnectTimeout(12000);conn.setReadTimeout(15000);conn.setUseCaches(false);
   StringBuilder buf=new StringBuilder();
@@ -62,6 +63,34 @@ public class Poll extends JobService {
   SharedPreferences p=prefs(c);
   long stamp=data.getLong("time");
   if(sites.length()==0||stamp<read(c).optLong("time"))return;
+  JSONObject trial=data.optJSONObject("deviceTrial");
+  data.remove("deviceTrial");
+  try{
+  long now=System.currentTimeMillis();
+  String code=p.getString("trialCode","");
+  if(trial!=null&&now<p.getLong("trialUntil",0)&&!code.isEmpty()&&enabled(c)){
+   byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(code.getBytes("UTF-8"));
+   String target=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(digest),android.util.Base64.NO_WRAP);
+   long end=trial.optLong("expiresAt",0);
+   if(target.equals(trial.optString("target"))&&end>now&&end<=p.getLong("trialUntil",0)&&
+     (background||target.equals(p.getString("trialReceived","")))&&now-stamp<=90*60000L){
+    javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(javax.crypto.Cipher.DECRYPT_MODE,new javax.crypto.spec.SecretKeySpec(digest,"AES"),
+      new javax.crypto.spec.GCMParameterSpec(128,android.util.Base64.decode(trial.getString("iv"),0)));
+    JSONObject test=new JSONObject(new String(cipher.doFinal(android.util.Base64.decode(trial.getString("payload"),0)),"UTF-8"));
+    if(test.getLong("expiresAt")==end&&test.getString("title").startsWith("[테스트")&&test.getString("url").equals("https://recruit.incruit.com/khmc/job/2612030002"))
+    for(int i=0;i<sites.length();i++){
+     JSONObject site=sites.getJSONObject(i);
+     if(!"경희의료원".equals(site.optString("name")))continue;
+     JSONArray rows=site.optJSONArray("rows");
+     if(rows==null){rows=new JSONArray();site.put("rows",rows);}
+     rows.put(test);
+     p.edit().putString("trialReceived",target).apply();
+     break;
+    }
+   }
+  }
+  }catch(Exception ignored){/* A malformed test must not block live jobs. */}
   p.edit().putString("feed",data.toString()).apply();
 
   if(!enabled(c)||System.currentTimeMillis()-stamp>90*60000L)return;
@@ -81,7 +110,7 @@ public class Poll extends JobService {
  }
  Future<?> task;
  public boolean onStartJob(JobParameters params){
-  task=worker.submit(()->{boolean retry=false;try{sync(this);}catch(Exception e){retry=true;}
+  task=worker.submit(()->{boolean retry=false;try{sync(this,true);}catch(Exception e){retry=true;}
    if(!Thread.currentThread().isInterrupted())jobFinished(params,retry);});
   return true;
  }

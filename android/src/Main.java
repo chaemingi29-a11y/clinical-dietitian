@@ -102,6 +102,17 @@ public class Main extends Activity {
   f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(time));
  }
  void records(JSONObject data,JSONArray sites){
+  long until=Poll.prefs(this).getLong("trialUntil",0);
+  if(until>System.currentTimeMillis()){
+   String code=Poll.prefs(this).getString("trialCode","");
+   pad(text(list,"이 기기 테스트 코드  "+code+"\n"+stamp(until)+"까지 유효 · 한국 시간",16,ink,true),4,10);
+   action(list,"코드 취소",v->{Poll.prefs(this).edit().remove("trialUntil").remove("trialCode").apply();draw();});
+  }else action(list,"이 기기 테스트 코드 만들기",v->{
+   if(!Poll.enabled(this)){toast("먼저 알림을 켜 주세요.");return;}
+   String code=UUID.randomUUID().toString().replace("-","").substring(0,12);
+   Poll.prefs(this).edit().putString("trialCode",code).putLong("trialUntil",System.currentTimeMillis()+7200000L).apply();
+   draw();
+  });
   JSONArray runs=data.optJSONArray("runs");
   if(runs==null||runs.length()==0){card("수집 기록 대기 중","새로고침으로 서버에 저장된 기록을 가져오세요.",null);return;}
   pad(text(list,"최근 수집 · 한국 시간",15,ink,true),2,9);
