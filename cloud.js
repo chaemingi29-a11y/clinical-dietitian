@@ -15,7 +15,7 @@ async function deliver(current,secret,seen,send=(...a)=>push.sendNotification(..
  }
  await once(hash(publicKey),'아이폰 알림이 연결됐어요.','영양사 채용노트',origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
  for(const site of current)for(const r of site.rows||[]){
- if(!r.clinical||!active(r))continue
+ if(r.simulation||!r.clinical||!active(r))continue
  await once(hash(site.name+r.title.replace(/D-\d+|D-Day|\s/g,'')),r.title,site.name,r.url||origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
  }
 }
@@ -40,6 +40,13 @@ async function main(){
  })
  require('./society').dedup(current)
  const time=Date.now()
+ const expiresAt=1797353400000
+ if(time<expiresAt){
+ const site=current.find(s=>s.name==='경희의료원')
+ const title='[테스트 · 실제 모집 아님] 임상영양사 자동 알림 확인 · 과거 공고'
+ const row={clinical:true,simulation:true,title,url:'https://recruit.incruit.com/khmc/job/2612030002',expiresAt}
+ if(site&&require('./clinical').matches(title)&&active(row)) (site.rows??=[]).push(row)
+ }
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
