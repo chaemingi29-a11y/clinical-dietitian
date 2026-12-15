@@ -45,11 +45,17 @@ if(mode===0)item('p','마감까지 표시 · 기한 미정은 게시일 포함 7
 }
 const repo=location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]
 const hint=$('hint')
+const android=/Android/i.test(navigator.userAgent)
 let reg
 async function setup(){
- if(navigator.standalone)$('install').hidden=true
+ if(navigator.standalone||android)$('install').hidden=true
  hint.textContent='iOS 16.4 이상 Safari에서 공유 → 홈 화면에 추가 후 아이콘으로 실행하세요.'
- if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return
+ if(android){
+  $('bell').textContent='서버 알림 연결'
+  hint.textContent='안드로이드 Chrome에서 알림을 허용하세요.'
+  $('connect').querySelector('p').textContent='연결 정보를 복사한 뒤 GitHub 비밀값 등록을 열어 Name에 ANDROID_PUSH, Secret에 복사한 값을 넣고 Add secret을 누르세요. 개인 키가 포함되므로 채팅이나 코드에 공유하지 마세요. 다음 수집에서 연결 알림을 보냅니다.'
+ }
+ if(!android&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return
  if(!('serviceWorker' in navigator)||!('PushManager' in window))return
  await navigator.serviceWorker.register('./sw.js')
  reg=await navigator.serviceWorker.ready
@@ -57,7 +63,7 @@ async function setup(){
 }
 async function pair(){
  if(!reg)return alert(hint.textContent)
- if(await Notification.requestPermission()!=='granted')return alert('설정에서 알림을 허용하세요.')
+ if(await Notification.requestPermission()!=='granted')return alert('브라우저와 휴대폰 설정에서 이 사이트 알림을 허용하세요.')
  let sub=await reg.pushManager.getSubscription()
  let keys=JSON.parse(localStorage.clinicalKeys||'null')
  if(!keys){
@@ -69,6 +75,7 @@ async function pair(){
  localStorage.clinicalKeys=JSON.stringify(keys)
  }
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(keys.publicKey.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))})
+ if(android&&new URL(sub.endpoint).origin!=='https://fcm.googleapis.com')return alert('안드로이드 Chrome에서 다시 열어 주세요.')
  const secret=btoa(JSON.stringify({...keys,sub:sub.toJSON()}))
  const box=$('connect')
  box.hidden=false

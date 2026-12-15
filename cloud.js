@@ -5,7 +5,9 @@ const hash=x=>crypto.createHash('sha256').update(x).digest('hex')
 async function deliver(current,secret,seen,send=(...a)=>push.sendNotification(...a)){
  if(!secret)return
  const {sub,privateKey,publicKey}=JSON.parse(Buffer.from(secret,'base64').toString())
- if(new URL(sub.endpoint).origin!=='https://web.push.apple.com')throw Error('Apple subscription required')
+ const endpoint=new URL(sub.endpoint)
+ const android=endpoint.origin==='https://fcm.googleapis.com'
+ if(endpoint.username||endpoint.password||(!android&&endpoint.origin!=='https://web.push.apple.com'))throw Error('Unsupported subscription')
  const origin='https://'+process.env.GITHUB_REPOSITORY_OWNER+'.github.io'
  push.setVapidDetails(origin,publicKey,privateKey)
  async function once(tag,body,title,url){
@@ -13,10 +15,10 @@ async function deliver(current,secret,seen,send=(...a)=>push.sendNotification(..
  await send(sub,JSON.stringify({tag,body,title,url}),{TTL:1800,timeout:12000})
  seen.add(tag)
  }
- await once(hash(publicKey),'아이폰 알림이 연결됐어요.','영양사 채용노트',origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
+ await once(hash(publicKey),(android?'안드로이드':'아이폰')+' 서버 알림이 연결됐어요.','영양사 채용노트',origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
  for(const site of current)for(const r of site.rows||[]){
  if(!r.clinical||!active(r))continue
- await once(hash(site.name+r.title.replace(/D-\d+|D-Day|\s/g,'')),r.title,site.name,r.url||origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
+ await once(hash((android?publicKey:'')+site.name+r.title.replace(/D-\d+|D-Day|\s/g,'')),r.title,site.name,r.url||origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
  }
 }
 async function main(){
@@ -49,9 +51,11 @@ async function main(){
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))
- try{await deliver(feed.sites,process.env.IOS_PUSH,seen)}
- catch(e){console.error('Push failed. Check IOS_PUSH.',Number(e.statusCode)||0);process.exitCode=1}
- finally{fs.writeFileSync(file,JSON.stringify({...feed,seen:[...seen]}))}
+ for(const key of ['ANDROID_PUSH','IOS_PUSH']){
+  try{await deliver(feed.sites,process.env[key],seen)}
+  catch(e){console.error('Push failed. Check '+key,Number(e.statusCode)||0);process.exitCode=1}
+ }
+ fs.writeFileSync(file,JSON.stringify({...feed,seen:[...seen]}))
 }
 function summary(sites,time,event){
  const sum=f=>sites.reduce((n,s)=>n+f(s),0)
