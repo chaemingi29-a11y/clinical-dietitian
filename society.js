@@ -28,9 +28,9 @@ async function collect(page,site){
  await page.locator(sel).first().waitFor({state:'attached',timeout:12000})
  const entries=await page.locator(sel).evaluateAll(as=>as.map(a=>({
   url:a.href,title:a.innerText.replace(/\s+/g,' ').trim(),
-  posted:a.closest('tr')?.innerText.match(/20\d\d\.\d\d\.\d\d/)?.[0]?.replaceAll('.','-')
+  posted:a.closest('tr')?.innerText.match(/20\d\d\.\d\d\.\d\d/g)?.at(-1)?.replaceAll('.','-')
  })))
- const rows=[],samples=[],seen=new Set()
+ const archive=[],rows=[],samples=[],seen=new Set()
  let checked=0,skipped=0,dated=0
  for(const item of entries){
   const link=new URL(item.url),id=link.searchParams.get('num')
@@ -48,13 +48,14 @@ async function collect(page,site){
    checked++
    const url='https://p.korscn.or.kr/main/sub.html?Mode=view&boardID=www15&num='+id+'&page=1'
    samples.push({title:({closed:'[접수 종료] ',open:'[채용 시까지] ',unknown:'[기간 미확인] ',exclude:'[직종 제외] ',active:'[모집] '})[state]+item.title,url})
+   if(state!=='exclude'&&matches(item.title))archive.push({...item,url})
    if(state!=='active'&&state!=='open')continue
    const links=[...body.matchAll(/https:\/\/[^\s<>"']+/g)].map(m=>m[0]).concat(await page.locator('a[href^="https://"]').evaluateAll(as=>as.map(a=>a.href)))
    const source=links.find(x=>/recruit|jobnotice|\/job\/|\/career\/jobs/.test(x)&&!x.includes('korscn.or.kr'))
-   rows.push({title:(state==='open'?'[채용 시까지 · 접수 여부 확인] ':'')+item.title,url,clinical:true,source,posted:item.posted})
+   rows.push({title:(state==='open'?'[채용 시까지 · 접수 여부 확인] ':'')+item.title,url,clinical:true,fixedDeadline:state==='active',source,posted:item.posted})
   }catch{skipped++}
  }
- return {...site,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}
+ return {...site,archive,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}
 }
 function dedup(sites){
  const board=sites.find(s=>s.name===name)

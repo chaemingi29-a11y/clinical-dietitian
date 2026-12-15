@@ -7,16 +7,16 @@ header b{display:flex;align-items:center;gap:9px}header img{border-radius:9px}de
 <footer>연결된 채용 페이지의 첫 화면에서만 찾습니다. 영양 관련 공고와 일반 공개채용 공고는 같은 사이트의 상세 링크가 있으면 본문도 확인합니다. 이미지·첨부파일·다음 페이지의 공고는 누락될 수 있으며 접수 여부는 원문에서 확인하세요. <p id="hint"></p></footer></main>
 <script>
 const $=id=>document.getElementById(id)
-let mode=0,data
+let mode=location.hash==="#year"?3:0,data
 function item(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function draw(){
  if(!data)return
  const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).map(r=>({...r,name:s.name,url:r.url||s.url})))
- const groups=[rows.filter(r=>r.clinical),sites,data.runs||[]]
+ const groups=[rows.filter(r=>r.clinical),sites,data.runs||[],data.history||[]]
  const count=sites.filter(s=>!['첫 화면 조회','후보 발견'].includes(s.status)).length
  $('info').textContent=sites.length+'개 기관 등록 · '+(data.busy?'조회 중':count+'곳 확인 필요')
  $('tabs').replaceChildren()
- ;['임상영양사','기관별 현황','수집 기록'].forEach((v,i)=>{let b=item('button',i===2?v:v+' '+groups[i].length,$('tabs'));b.className=i===mode?'on':'';b.onclick=()=>{mode=i;draw()}})
+ ;['임상영양사','기관별 현황','수집 기록','최근 1년'].forEach((v,i)=>{let b=item('button',i===2?v:v+' '+groups[i].length,$('tabs'));b.className=i===mode?'on':'';b.onclick=()=>{mode=i;history.replaceState(null,'',i===3?'#year':location.pathname+location.search);draw()}})
  $('status').textContent=data.error||(data.busy?'공고를 확인하고 있어요…':data.time?'최근 조회 '+new Date(data.time).toLocaleString('ko-KR'):'대기 중')
  $('refresh').disabled=data.busy
  const l=$('list');l.replaceChildren()
@@ -24,9 +24,21 @@ function draw(){
  const stale=Date.now()-data.time>5400000
  const last=data.runs?.[0]
  if(last)item('p',(stale?'수집 지연 · ':'')+'목록 확인 '+last.read+'/'+sites.length+'곳 · 본문 조회 '+last.checked+'건 · 미확인 '+last.skipped+'건',l)
+if(mode===0)item('p','오늘 포함 최근 7일 · 마감일이 남은 공고도 표시',l)
+ if(mode===3){
+ item('b','최근 1년 임상영양사 공고 · 마감 포함',l)
+ item('p','학회 게시판과 수집한 병원 공고 기준입니다. 과거 기록은 알림을 보내지 않아요.',l)
+ const q=$('query').value.replace(/\s/g,'')
+ const found=groups[3].filter(h=>(h.name+h.title+h.label).replace(/\s/g,'').includes(q))
+ item('p',found.length+'건 · 최신순',l)
+ for(const h of found){
+ const a=item('aside','',l)
+ item('b',h.name+' · '+h.label,a)
+ item('a',h.title,item('p','',a)).href=h.url
+ }
+ return
+ }
  if(mode===2){
- item('b','임상영양사 공고 이력 · 현재 모집과 별도',l)
- for(const h of data.history||[])item('a',h.name+' · '+h.title+' · '+(h.label||stamp(h.last)+' 마지막 확인'),item('aside','',l)).href=h.url
  item('b','최근 수집 내역',l)
  for(const run of groups[2].slice(0,8))item('aside',stamp(run.time)+' · '+(run.event==='schedule'?'예약 실행':run.event==='push'?'배포 실행':'기타 실행')+' · 본문 '+run.checked+'건 · 임상영양사 '+run.matches+'건',l)
  item('b','읽은 본문 예시 · 알림 대상과 별도',l)

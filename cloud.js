@@ -43,15 +43,8 @@ async function main(){
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
- const history=previous.history||[{name:'경희의료원',title:'영양팀 임상영양사 계약직 신입직원 모집',url:'https://recruit.incruit.com/khmc/job/2612030002',label:'2026.12.09 마감 · 원문 확인'}]
- for(const s of current)for(const r of s.rows||[]){
- const url=r.url||s.url
- const id=hash(s.name+r.title.replace(/D-\d+|D-Day|\s/g,''))
- let item=history.find(x=>x.id===id)
- if(!item){item={id,name:s.name,title:r.title,url};history.unshift(item)}
- item.last=time
- }
- fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48),history:history.slice(0,60)}))
+ const history=require('./history').build(current,previous.history,time)
+ fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48),history}))
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))

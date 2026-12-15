@@ -1,10 +1,11 @@
 const {scan,sites}=require('./scan'),fs=require('fs')
 let state=fs.existsSync('results.json')?JSON.parse(fs.readFileSync('results.json')):{sites}
 let busy=false
-function active({title}){
+const {eligible}=require('./history')
+function active(row){
+ const {title}=row
  if(/마감완료|접수\s*종료|(^|\s)마감(\s|$)|D\+\d|종료된/.test(title)||(/조리|영양원|배식|취사/.test(title)&&!/영양\s*사/.test(title)))return false
- const dates=title.match(/20\d\d[.\/-]\d\d[.\/-]\d\d/g)
- return !dates||dates.length<2||dates.at(-1).replace(/\D/g,'')>=new Date(Date.now()+32400000).toISOString().slice(0,10).replaceAll('-','')
+ return eligible(row)
 }
 async function run(){
  if(busy)return
