@@ -24,7 +24,7 @@ function draw(){
  const stale=Date.now()-data.time>5400000
  const last=data.runs?.[0]
  if(last)item('p',(stale?'수집 지연 · ':'')+'목록 확인 '+last.read+'/'+sites.length+'곳 · 본문 조회 '+last.checked+'건 · 미확인 '+last.skipped+'건',l)
-if(mode===0)item('p','오늘 포함 최근 7일 · 마감일이 남은 공고도 표시',l)
+if(mode===0)item('p','오늘 포함 최근 7일 · 마감 제외',l)
  if(mode===3){
  item('b','최근 1년 임상영양사 공고 · 마감 포함',l)
  item('p','학회 게시판과 수집한 병원 공고 기준입니다. 과거 기록은 알림을 보내지 않아요.',l)

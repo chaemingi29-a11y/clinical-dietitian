@@ -1,0 +1,183 @@
+package kr.jobnote.dietitian;
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import android.provider.Settings;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import org.json.*;
+
+public class Main extends Activity {
+ final int ink=0xff153e36,green=0xff0b6c55,muted=0xff516c65,white=Color.WHITE,mint=0xffaff0ce;
+ LinearLayout shell,list; TextView status,bell,refresh,posts,hospitals,headline; EditText query;
+ boolean all,loading,failed,logs;
+ TextView history;
+ int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
+ LinearLayout box(LinearLayout parent,boolean horizontal){
+  LinearLayout v=new LinearLayout(this);if(parent!=null)parent.addView(v,new LinearLayout.LayoutParams(-1,-2));
+  v.setOrientation(horizontal?0:1);v.setGravity(Gravity.CENTER_VERTICAL);return v;
+ }
+ void bg(View v,int color,int radius){
+  GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));v.setBackground(g);
+ }
+ void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
+ TextView text(LinearLayout p,String s,int size,int color,boolean bold){
+  TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+  if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);p.addView(t);return t;
+ }
+ void stretch(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
+ TextView action(LinearLayout p,String label,View.OnClickListener f){
+  TextView t=text(p,label,14,green,true);pad(t,12,9);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(44));bg(t,white,12);t.setOnClickListener(f);return t;
+ }
+ void gap(LinearLayout p,int n){p.addView(new Space(this),dp(n),dp(n));}
+ void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+ public void onCreate(Bundle state){
+  super.onCreate(state);
+  getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(Poll.CHANNEL,"새 임상영양사 공고",NotificationManager.IMPORTANCE_DEFAULT));
+  shell=box(null,false);shell.setGravity(Gravity.TOP);shell.setBackgroundColor(0xfff1f6f4);
+  shell.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop()+dp(10),dp(16)+i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+  setContentView(shell);
+  LinearLayout top=box(shell,true);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.icon);top.addView(logo,dp(30),dp(30));gap(top,8);
+  stretch(text(top,"채용노트",19,ink,true));
+  bell=action(top,"알림 켜기",v->toggle());gap(top,6);refresh=action(top,"새로고침",v->load());
+  gap(shell,14);
+  LinearLayout hero=box(shell,false);bg(hero,ink,20);pad(hero,20,20);
+  text(hero,"병원 채용 모니터링   ·   30분 간격",13,mint,false);gap(hero,4);
+  text(hero,"임상영양사 채용공고",25,white,true);gap(hero,5);
+  headline=text(hero,"공고를 불러오고 있어요",14,white,false);gap(hero,15);
+  query=new EditText(this);query.setSingleLine();query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);query.setHint("병원명 또는 공고 검색");query.setTextSize(16);query.setTextColor(ink);query.setHintTextColor(muted);bg(query,white,11);pad(query,14,11);hero.addView(query,-1,-2);
+  gap(shell,16);
+  LinearLayout tabs=box(shell,true);posts=action(tabs,"공고",v->{all=false;logs=false;draw();});stretch(posts);gap(tabs,5);
+  hospitals=action(tabs,"기관별",v->{all=true;logs=false;draw();});stretch(hospitals);gap(tabs,5);
+  history=action(tabs,"수집 기록",v->{all=false;logs=true;draw();});stretch(history);
+  for(TextView t:new TextView[]{posts,hospitals,history})pad(t,2,8);
+  status=text(shell,"",13,muted,false);pad(status,2,12);
+  ScrollView scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  list=box(null,false);scroll.addView(list,-1,-2);
+  query.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence x,int a,int b,int c){}
+   public void onTextChanged(CharSequence x,int a,int b,int c){draw();}
+   public void afterTextChanged(android.text.Editable x){}
+  });
+ }
+ public void onResume(){super.onResume();load();}
+ void load(){
+  if(loading)return;loading=true;draw();
+  Poll.worker.execute(()->{boolean error=false;try{Poll.sync(getApplicationContext());}catch(Exception e){error=true;}
+   boolean fail=error;runOnUiThread(()->{loading=false;failed=fail;if(!isDestroyed())draw();});});
+ }
+ void toggle(){
+  if(Poll.enabled(this)){Poll.configure(this,false);draw();toast("알림을 껐어요.");return;}
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+   if(Poll.prefs(this).getBoolean("asked",false)&&!shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")){settings();return;}
+   Poll.prefs(this).edit().putBoolean("asked",true).apply();
+   requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);return;
+  }
+  enable();
+ }
+ void settings(){startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
+ public void onRequestPermissionsResult(int id,String[] ps,int[] res){
+  super.onRequestPermissionsResult(id,ps,res);if(res.length>0&&res[0]==0)enable();else toast("알림 권한을 허용하면 새 공고를 받을 수 있어요.");
+ }
+ void enable(){
+  if(!Poll.configure(this,true)){toast("알림 예약에 실패했어요.");return;}
+  if(!Poll.enabled(this)){settings();return;}
+  if(Poll.testMode(this))Poll.preview(this,Poll.read(this),false);
+  else Poll.notifyUser(this,"welcome","채용노트","임상영양사 공고 알림을 켰어요.","");draw();load();
+ }
+ void card(String title,String sub,String url){
+  LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
+  text(row,title,16,ink,true);gap(row,5);text(row,sub,13,muted,false);
+  if(url!=null)row.setOnClickListener(v->{try{startActivity(Poll.open(this,url));}catch(Exception e){toast("브라우저를 열 수 없어요.");}});
+  gap(list,9);
+ }
+ String stamp(long time){
+  SimpleDateFormat f=new SimpleDateFormat("MM.dd HH:mm",Locale.KOREA);
+  f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(time));
+ }
+ void records(JSONObject data,JSONArray sites){
+  JSONArray runs=data.optJSONArray("runs"),past=data.optJSONArray("history");
+  if(runs==null||runs.length()==0){card("수집 기록 대기 중","새로고침으로 서버에 저장된 기록을 가져오세요.",null);return;}
+  pad(text(list,"임상영양사 이력 · 현재 모집과 별도",15,ink,true),2,9);
+  if(past!=null)for(int i=0;i<past.length();i++){
+   JSONObject h=past.optJSONObject(i);
+   card(h.optString("name")+"  ↗",h.optString("title")+"\n"+h.optString("label",stamp(h.optLong("last"))+" 마지막 확인"),h.optString("url"));
+  }
+  pad(text(list,"최근 수집 · 한국 시간",15,ink,true),2,9);
+  for(int i=0;i<Math.min(6,runs.length());i++){
+   JSONObject r=runs.optJSONObject(i);String event=r.optString("event");
+   card(stamp(r.optLong("time"))+"   "+("schedule".equals(event)?"예약 실행":"push".equals(event)?"배포 실행":"기타 실행"),
+    "목록 "+r.optInt("read")+"곳 · 본문 "+r.optInt("checked")+"건 · 미확인 "+r.optInt("skipped")+"건\n임상영양사 "+r.optInt("matches")+"건",null);
+  }
+  pad(text(list,"읽은 본문 예시 · 알림 대상과 별도",15,ink,true),2,9);
+  for(int i=0;i<sites.length();i++){
+   JSONObject site=sites.optJSONObject(i);JSONArray examples=site.optJSONArray("samples");
+   if(examples!=null)for(int j=0;j<examples.length();j++){
+    JSONObject r=examples.optJSONObject(j);
+    card(site.optString("name")+"  ↗",r.optString("title"),r.optString("url"));
+   }
+  }
+ }
+ void draw(){
+  bell.setText(Poll.enabled(this)?"알림 끄기":"알림 켜기");refresh.setText(loading?"조회 중":"새로고침");
+  JSONObject feed=Poll.read(this);JSONArray sites=feed.optJSONArray("sites");
+  if(sites==null)sites=new JSONArray();
+  list.removeAllViews();String q=query.getText().toString().trim();int count=0,issues=0;
+  boolean test=Poll.testMode(this);
+  if(!logs&&!all){
+   action(list,test?"최근 7일로 전환":"1년 테스트로 전환",v->{
+    Poll.prefs(this).edit().putBoolean("yearTest",!test).apply();
+    query.setText("");draw();
+   });
+   if(test)action(list,Poll.enabled(this)?"테스트 알림 보내기":"알림 켜고 테스트",v->{
+    if(!Poll.enabled(this)){toggle();return;}
+    if(feed.optJSONArray("history")==null||feed.optJSONArray("history").length()==0){toast("공고를 먼저 불러와 주세요.");load();return;}
+    Poll.preview(this,feed,true);
+   });
+  }
+  int controls=list.getChildCount();
+  JSONArray past=feed.optJSONArray("history");
+  if(test&&past!=null)for(int i=0;i<past.length();i++){
+   JSONObject h=past.optJSONObject(i);count++;
+   String name=h.optString("name"),title=h.optString("title");
+   if(!all&&!logs&&(name+title).contains(q))card(title,"[테스트] "+name+" · "+h.optString("label")+" ↗",h.optString("url"));
+  }
+  for(int i=0;i<sites.length();i++){
+   JSONObject site=sites.optJSONObject(i);String name=site.optString("name"),s=site.optString("status");
+   if(!s.equals("첫 화면 조회")&&!s.equals("후보 발견"))issues++;
+   int skip=site.optInt("skipped");
+   if(all&&name.contains(q))card(name+"   ↗",s+(site.has("checked")?" · 본문 "+site.optInt("checked")+"건":"")+(skip>0?"  ·  미확인 "+skip+"건":""),site.optString("source",site.optString("url")));
+   if(test)continue;
+   JSONArray rows=site.optJSONArray("rows");if(rows==null)continue;
+   for(int j=0;j<rows.length();j++){
+    JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical"))continue;count++;
+    String t=r.optString("title");
+    if(!all&&!logs&&(name+t).contains(q))card(t,name+"   ·   원문 보기 ↗",r.isNull("url")?site.optString("url"):r.optString("url"));
+   }
+  }
+  posts.setText("임상영양사 "+count);hospitals.setText("기관  "+sites.length());
+  for(TextView tab:new TextView[]{posts,hospitals,history}){
+   boolean selected=tab==(logs?history:all?hospitals:posts);bg(tab,selected?green:white,12);tab.setTextColor(selected?white:green);
+  }
+  query.setVisibility(logs?View.GONE:View.VISIBLE);
+  long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>5400000;
+  String stamp=stamp(t);
+  headline.setText(t==0?"첫 조회 준비 중":sites.length()+"개 기관 등록   ·   "+issues+"곳 확인 필요");
+  if(!all&&!logs)headline.setText(test?"테스트 · 최근 1년 · 마감 포함":"최근 7일 · 마감 제외");
+  JSONArray runs=feed.optJSONArray("runs");
+  JSONObject last=runs==null?null:runs.optJSONObject(0);
+  status.setTextColor(failed||stale?0xffa23d12:muted);
+  status.setText((failed?"연결 실패  ·  ":"")+(t==0?"저장된 목록 없음":"최근 수집  "+stamp+" KST"+(stale?"  ·  수집 지연":""))+
+   (last==null?"":"\n목록 "+last.optInt("read")+"곳 · 본문 "+last.optInt("checked")+"건 · 미확인 "+last.optInt("skipped")+"건"));
+  if(logs)records(feed,sites);
+  if(!logs&&!all&&t>0&&(failed||stale))card("현재 공고 유무를 확인할 수 없어요","이전 수집 결과입니다. 수집 기록에서 최근 실행을 확인하세요.",null);
+  if(list.getChildCount()==controls)card(t==0?(loading?"불러오는 중…":"공고를 가져오지 못했어요"):q.isEmpty()?"확인된 임상영양사 공고가 없어요":"검색 결과가 없어요",t==0?"네트워크 연결 후 다시 시도하세요.":q.isEmpty()?"기관별 현황에서 각 병원의 채용 페이지를 열 수 있어요.":"검색어나 선택한 탭을 확인해 주세요.",null);
+  if(!logs)action(list,"수집 기록과 마감 공고 보기  →",v->{logs=true;all=false;draw();});
+  pad(text(list,"새로고침은 서버에 저장된 결과를 불러옵니다. 첫 화면과 일부 본문만 조회해 공고가 누락될 수 있어요. 기기 절전 상태와 수집 일정에 따라 알림이 늦어질 수 있어요.",13,muted,false),4,12);
+ }
+}

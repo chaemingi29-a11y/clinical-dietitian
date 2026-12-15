@@ -6,11 +6,8 @@ function dates(title){
 }
 function eligible({title,posted,fixedDeadline},now=Date.now()){
  const today=kst(now),ds=dates(title)
- if(posted&&posted>today)return false
- if(fixedDeadline)return true
- if(!posted&&ds.length>1)return ds[0]<=today&&ds.at(-1)>=today
- if(!posted&&/D-(?:\d+|day)/i.test(title))return true
- if(!posted&&ds.length===1&&/마감|까지|[~∼]/.test(title))return ds[0]>=today
+ if(!posted&&ds.length>1&&ds.at(-1)<today)return false
+ if(!posted&&ds.length===1&&/마감|까지|[~∼]/.test(title))return false
  const start=posted||ds[0]
  return !!start&&start<=today&&start>=kst(now-6*day)
 }
