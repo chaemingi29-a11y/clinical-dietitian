@@ -43,8 +43,7 @@ async function main(){
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
- const history=require('./history').build(current,previous.history,time)
- fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48),history}))
+ fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48)}))
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))

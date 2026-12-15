@@ -87,8 +87,7 @@ public class Main extends Activity {
  void enable(){
   if(!Poll.configure(this,true)){toast("알림 예약에 실패했어요.");return;}
   if(!Poll.enabled(this)){settings();return;}
-  if(Poll.testMode(this))Poll.preview(this,Poll.read(this),false);
-  else Poll.notifyUser(this,"welcome","채용노트","임상영양사 공고 알림을 켰어요.","");draw();load();
+  Poll.notifyUser(this,"welcome","채용노트","임상영양사 공고 알림을 켰어요.","");draw();load();
  }
  void card(String title,String sub,String url){
   LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
@@ -101,13 +100,8 @@ public class Main extends Activity {
   f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(time));
  }
  void records(JSONObject data,JSONArray sites){
-  JSONArray runs=data.optJSONArray("runs"),past=data.optJSONArray("history");
+  JSONArray runs=data.optJSONArray("runs");
   if(runs==null||runs.length()==0){card("수집 기록 대기 중","새로고침으로 서버에 저장된 기록을 가져오세요.",null);return;}
-  pad(text(list,"임상영양사 이력 · 현재 모집과 별도",15,ink,true),2,9);
-  if(past!=null)for(int i=0;i<past.length();i++){
-   JSONObject h=past.optJSONObject(i);
-   card(h.optString("name")+"  ↗",h.optString("title")+"\n"+h.optString("label",stamp(h.optLong("last"))+" 마지막 확인"),h.optString("url"));
-  }
   pad(text(list,"최근 수집 · 한국 시간",15,ink,true),2,9);
   for(int i=0;i<Math.min(6,runs.length());i++){
    JSONObject r=runs.optJSONObject(i);String event=r.optString("event");
@@ -128,31 +122,12 @@ public class Main extends Activity {
   JSONObject feed=Poll.read(this);JSONArray sites=feed.optJSONArray("sites");
   if(sites==null)sites=new JSONArray();
   list.removeAllViews();String q=query.getText().toString().trim();int count=0,issues=0;
-  boolean test=Poll.testMode(this);
-  if(!logs&&!all){
-   action(list,test?"최근 7일로 전환":"1년 테스트로 전환",v->{
-    Poll.prefs(this).edit().putBoolean("yearTest",!test).apply();
-    query.setText("");draw();
-   });
-   if(test)action(list,Poll.enabled(this)?"테스트 알림 보내기":"알림 켜고 테스트",v->{
-    if(!Poll.enabled(this)){toggle();return;}
-    if(feed.optJSONArray("history")==null||feed.optJSONArray("history").length()==0){toast("공고를 먼저 불러와 주세요.");load();return;}
-    Poll.preview(this,feed,true);
-   });
-  }
-  int controls=list.getChildCount();
-  JSONArray past=feed.optJSONArray("history");
-  if(test&&past!=null)for(int i=0;i<past.length();i++){
-   JSONObject h=past.optJSONObject(i);count++;
-   String name=h.optString("name"),title=h.optString("title");
-   if(!all&&!logs&&(name+title).contains(q))card(title,"[테스트] "+name+" · "+h.optString("label")+" ↗",h.optString("url"));
-  }
   for(int i=0;i<sites.length();i++){
    JSONObject site=sites.optJSONObject(i);String name=site.optString("name"),s=site.optString("status");
    if(!s.equals("첫 화면 조회")&&!s.equals("후보 발견"))issues++;
    int skip=site.optInt("skipped");
    if(all&&name.contains(q))card(name+"   ↗",s+(site.has("checked")?" · 본문 "+site.optInt("checked")+"건":"")+(skip>0?"  ·  미확인 "+skip+"건":""),site.optString("source",site.optString("url")));
-   if(test)continue;
+
    JSONArray rows=site.optJSONArray("rows");if(rows==null)continue;
    for(int j=0;j<rows.length();j++){
     JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical"))continue;count++;
@@ -168,7 +143,7 @@ public class Main extends Activity {
   long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>5400000;
   String stamp=stamp(t);
   headline.setText(t==0?"첫 조회 준비 중":sites.length()+"개 기관 등록   ·   "+issues+"곳 확인 필요");
-  if(!all&&!logs)headline.setText(test?"테스트 · 최근 1년 · 마감 포함":"최근 7일 · 마감 제외");
+  if(!all&&!logs)headline.setText("최근 7일 · 마감 제외");
   JSONArray runs=feed.optJSONArray("runs");
   JSONObject last=runs==null?null:runs.optJSONObject(0);
   status.setTextColor(failed||stale?0xffa23d12:muted);
@@ -176,8 +151,8 @@ public class Main extends Activity {
    (last==null?"":"\n목록 "+last.optInt("read")+"곳 · 본문 "+last.optInt("checked")+"건 · 미확인 "+last.optInt("skipped")+"건"));
   if(logs)records(feed,sites);
   if(!logs&&!all&&t>0&&(failed||stale))card("현재 공고 유무를 확인할 수 없어요","이전 수집 결과입니다. 수집 기록에서 최근 실행을 확인하세요.",null);
-  if(list.getChildCount()==controls)card(t==0?(loading?"불러오는 중…":"공고를 가져오지 못했어요"):q.isEmpty()?"확인된 임상영양사 공고가 없어요":"검색 결과가 없어요",t==0?"네트워크 연결 후 다시 시도하세요.":q.isEmpty()?"기관별 현황에서 각 병원의 채용 페이지를 열 수 있어요.":"검색어나 선택한 탭을 확인해 주세요.",null);
-  if(!logs)action(list,"수집 기록과 마감 공고 보기  →",v->{logs=true;all=false;draw();});
+  if(list.getChildCount()==0)card(t==0?(loading?"불러오는 중…":"공고를 가져오지 못했어요"):q.isEmpty()?"확인된 임상영양사 공고가 없어요":"검색 결과가 없어요",t==0?"네트워크 연결 후 다시 시도하세요.":q.isEmpty()?"기관별 현황에서 각 병원의 채용 페이지를 열 수 있어요.":"검색어나 선택한 탭을 확인해 주세요.",null);
+  if(!logs)action(list,"수집 기록 보기  →",v->{logs=true;all=false;draw();});
   pad(text(list,"새로고침은 서버에 저장된 결과를 불러옵니다. 첫 화면과 일부 본문만 조회해 공고가 누락될 수 있어요. 기기 절전 상태와 수집 일정에 따라 알림이 늦어질 수 있어요.",13,muted,false),4,12);
  }
 }

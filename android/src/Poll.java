@@ -44,14 +44,6 @@ public class Poll extends JobService {
   try{return new JSONObject(prefs(c).getString("feed","{}"));}catch(Exception e){return new JSONObject();}
  }
 
- static boolean testMode(Context c){return prefs(c).getBoolean("yearTest",true);}
- static synchronized void preview(Context c,JSONObject data,boolean repeat){
-  JSONArray a=data.optJSONArray("history");
-  if(!testMode(c)||!enabled(c)||a==null||a.length()==0||(!repeat&&prefs(c).getBoolean("previewSent",false)))return;
-  JSONObject first=a.optJSONObject(0);
-  notifyUser(c,"year-preview","[테스트] 임상영양사 "+a.length()+"건 · 마감 포함",first.optString("name")+" · "+first.optString("title"),"");
-  prefs(c).edit().putBoolean("previewSent",true).apply();
- }
  static void sync(Context c)throws Exception{
   HttpURLConnection conn=(HttpURLConnection)new URL(FEED+"?t="+System.currentTimeMillis()/60000).openConnection();
   conn.setConnectTimeout(12000);conn.setReadTimeout(15000);conn.setUseCaches(false);
@@ -65,7 +57,7 @@ public class Poll extends JobService {
   long stamp=data.getLong("time");
   if(sites.length()==0||stamp<read(c).optLong("time"))return;
   p.edit().putString("feed",data.toString()).apply();
-  preview(c,data,false);
+
   if(!enabled(c)||System.currentTimeMillis()-stamp>90*60000L)return;
   Set<String> seen=new HashSet<>(p.getStringSet("seen",Collections.emptySet()));
   for(int i=0;i<sites.length();i++){
