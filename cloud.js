@@ -40,10 +40,10 @@ async function main(){
  })
  require('./society').dedup(current)
  const time=Date.now()
- const expiresAt=1797353400000
+ const expiresAt=1797353880000
  if(time<expiresAt){
  const site=current.find(s=>s.name==='경희의료원')
- const title='[테스트 · 실제 모집 아님] 임상영양사 자동 알림 확인 · 과거 공고'
+ const title='[테스트 2차 · 실제 모집 아님] 임상영양사 자동 알림 확인'
  const row={clinical:true,simulation:true,title,url:'https://recruit.incruit.com/khmc/job/2612030002',expiresAt}
  if(site&&require('./clinical').matches(title)&&active(row)) (site.rows??=[]).push(row)
  }
