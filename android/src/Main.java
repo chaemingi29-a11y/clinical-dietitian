@@ -47,7 +47,7 @@ public class Main extends Activity {
   bell=action(top,"알림 켜기",v->toggle());gap(top,6);refresh=action(top,"새로고침",v->load());
   gap(shell,14);
   LinearLayout hero=box(shell,false);bg(hero,ink,20);pad(hero,20,20);
-  text(hero,"병원 채용 모니터링   ·   30분 간격",13,mint,false);gap(hero,4);
+  text(hero,"병원 채용 모니터링   ·   10분 간격",13,mint,false);gap(hero,4);
   text(hero,"임상영양사 채용공고",25,white,true);gap(hero,5);
   headline=text(hero,"공고를 불러오고 있어요",14,white,false);gap(hero,15);
   query=new EditText(this);query.setSingleLine();query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);query.setHint("병원명 또는 공고 검색");query.setTextSize(16);query.setTextColor(ink);query.setHintTextColor(muted);bg(query,white,11);pad(query,14,11);hero.addView(query,-1,-2);

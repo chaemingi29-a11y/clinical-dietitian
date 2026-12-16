@@ -1,4 +1,4 @@
-# 병원 23곳 및 학회 구인구직 게시판
+﻿# 병원 23곳 및 학회 구인구직 게시판
 
 기관명은 일부 주소를 바탕으로 추정했습니다. 페이지 제목 확인 여부와 실제 공고 게시 여부는 다를 수 있습니다.
 
@@ -21,7 +21,6 @@
 | [동국대학교일산병원](https://www.dumc.or.kr/is/board/commBoardRecruitList.do) | 페이지 제목 확인 |
 | [국립암센터](https://ncc.recruiter.co.kr/career/jobs) | 페이지 제목 확인 |
 | [국민건강보험일산병원](https://nhimc.recruiter.co.kr/career/jobs) | 접속 확인 불가 |
-| [원광대학교산본병원](https://www.wmcsb.co.kr/careers/jobs.php) | 페이지 제목 확인 |
 | [한림대학교의료원](https://recruit.hallym.or.kr/hrt_p10_list.jsp) | 접속 확인 불가 |
 | [국립중앙의료원](https://nmc.recruiter.co.kr/app/jobnotice/list) | 도메인만 확인 |
 | [중앙보훈병원](https://www.bohun.or.kr/seoul/na/ntt/selectNttList.do?mi=32253&bbsId=1158) | 페이지 제목 확인 |

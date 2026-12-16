@@ -25,16 +25,8 @@ async function main(){
  const file='feed.json'
  const previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{}
  const seen=new Set(previous.seen||[])
- const sanbon=sites.find(s=>s.name==='원광대학교산본병원')
- if(sanbon)sanbon.url='https://www.wmcsb.co.kr/bbs/board.php?bo_table=recruit_02_01_01'
  const current=sites.map(s=>({...s,status:'조회 실패'}))
  if(process.argv[2]!=='send'){
- const blocked=previous.sites?.find(s=>s.url===sanbon?.url&&s.status==='접근 거부 (403)')
- if(sanbon&&blocked&&Date.now()-blocked.lastAttempt<86400000){
- const index=sites.indexOf(sanbon)
- current[index]={...sanbon,status:blocked.status,lastAttempt:blocked.lastAttempt}
- sites.splice(index,1)
- }
  await scan(s=>{
  s.lastAttempt=Date.now()
  console.log(s.name,s.status,'listed',s.listed??'-','checked',s.checked??'-','skipped',s.skipped??'-')

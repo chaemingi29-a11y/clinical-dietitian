@@ -13,29 +13,8 @@ concurrency:
   group: clinical
   cancel-in-progress: false
 jobs:
-  due:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    outputs:
-      collect: ${{ steps.age.outputs.collect }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: main
-      - id: age
-        run: |
-          node <<'JS' >> "$GITHUB_OUTPUT"
-          const time = Number(require('./feed.json').time)
-          const age = Date.now() - time
-          const recent = age >= 0 && age < 25 * 60000
-          console.log('collect=' + (process.env.GITHUB_EVENT_NAME !== 'schedule' || !recent))
-          JS
   check:
-    needs: due
-    if: needs.due.outputs.collect == 'true'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
