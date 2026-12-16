@@ -11,7 +11,7 @@ async function readList(p,site){
  const snuh='https://recruit.snuh.org/joining/recruit/list.do'
  if(site.name==='서울대학교병원')urls.splice(0,2,board[0],snuh,site.url,'https://recruit.incruit.com/snuh/job/')
  const cha=site.url.includes('recruit.chamc.co.kr'), society=site.name===require('./society').name
- if(cha||society)urls.push(site.url)
+ if(cha||society||(!board&&site.url.includes('.recruiter.co.kr/')))urls.push(site.url)
  for(const url of urls){
  try{
  const r=await p.goto(url,{waitUntil:'domcontentloaded',timeout:society?45000:25000})
@@ -47,6 +47,18 @@ async function scan(report){
  if(site.name===require('./society').name){report(await require('./society').collect(p,site));continue}
  if(require.main===module)console.log(site.name,body.replace(/\s+/g,' ').slice(0,170))
  const candidates=await p.evaluate(()=>{
+ if(location.hostname.endsWith('.recruiter.co.kr')&&document.querySelector('li a[data-jobnoticesn]')){
+ return [...document.querySelectorAll('li a[data-jobnoticesn]')].map(a=>({title:a.closest('li').innerText.replace(/\s+/g,' ').trim(),url:a.href}))
+ }
+ if(location.hostname==='www.paik.ac.kr')return [...document.querySelectorAll('tr a[href^="javascript:view("]')].map(a=>{
+ const id=a.getAttribute('href').match(/view\('(\d+)'\)/)?.[1]
+ return {title:a.closest('tr').innerText.replace(/\s+/g,' ').trim(),url:id?new URL('view.do?menuNo=2400004&jobId='+id,location.href).href:null}
+ })
+ if(location.hostname==='www.cmc.or.kr')return [...document.querySelectorAll('a strong.reduce')].map(el=>({title:el.closest('a').innerText.replace(/\s+/g,' ').trim(),label:el.innerText.trim()}))
+ if(location.hostname==='www.bohun.or.kr')return [...document.querySelectorAll('a.nttInfoBtn[data-id]')].filter(a=>/^\d+$/.test(a.dataset.id)).map(a=>({
+ title:a.closest('tr').innerText.replace(/\s+/g,' ').trim(),
+ url:new URL('selectNttInfo.do?mi=32253&bbsId=1158&bbsSysId=seoul&nttSn='+a.dataset.id,location.href).href
+ }))
  if(location.hostname==='recruit.chamc.co.kr')return [...document.querySelectorAll('tbody tr[data-ng-repeat*="recruitAnnouncementList"]')].map(tr=>({title:tr.innerText.replace(/\s+/g,' ').trim(),label:tr.cells[1].innerText.trim()}))
  if(location.hostname==='recruit.snuh.org'&&location.pathname.endsWith('/list.do'))return [...document.querySelectorAll('tr a[href*="viewPage"]')].map(a=>{
  const m=a.href.match(/viewPage\('(\d+)','(\w+)'/)
@@ -77,19 +89,23 @@ async function scan(report){
  }
  return [...out.values()].filter(x=>![...out.keys()].some(y=>y!==x.title&&y.includes(x.title)))
  })
- if(cha)for(const [i,item] of candidates.entries()){
+ const cmc=site.url.includes('www.cmc.or.kr')
+ if(cha||cmc)for(const [i,item] of candidates.entries()){
  if(!require('./clinical').candidate(item.title))continue
  const tab=await context.newPage()
  try{
  await tab.goto(site.url,{waitUntil:'domcontentloaded',timeout:16000})
- const cell=tab.locator('tbody tr[data-ng-repeat*="recruitAnnouncementList"] td:nth-child(2)').nth(i)
+ const cell=tab.locator(cmc?'a strong.reduce':'tbody tr[data-ng-repeat*="recruitAnnouncementList"] td:nth-child(2)').nth(i)
  if((await cell.innerText({timeout:10000})).trim()!==item.label)continue
  await cell.click({timeout:4000})
- await tab.waitForURL(/^https:\/\/recruit\.chamc\.co\.kr\/page\.ckd#\/recruit\/announcement\/[\w-]+$/,{timeout:5000})
+ await tab.waitForURL(cmc?/^https:\/\/www\.cmc\.or\.kr\/page\/center\/board\/recruit\/\d+(\?|$)/:/^https:\/\/recruit\.chamc\.co\.kr\/page\.ckd#\/recruit\/announcement\/[\w-]+$/,{timeout:5000})
  item.url=tab.url()
  }catch{console.log(site.name,'상세 링크 확인 실패')}finally{await tab.close()}
  }
  site.listed=candidates.length
+ if(!site.listed&&(cmc||cha||/www\.(bohun\.or\.kr|paik\.ac\.kr)/.test(site.url))){
+ report({...site,status:'목록 확인 필요'});continue
+ }
  const {rows,checked,skipped,samples}=await require('./clinical').clinicalOnly(p,candidates.filter(r=>!/(^|\s)마감(?!\s*[:：0-9])(\s|$)/.test(r.title)),site.url)
  if(fallback)console.log(site.name,'공식 게시판',checked,skipped)
  report({...site,rows,checked,skipped,samples,...(fallback?{source:p.url()}:{}),status:rows.length?'후보 발견':partial?'인크루트 공고만 조회':fallback||/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
