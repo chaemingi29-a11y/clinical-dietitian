@@ -16,9 +16,7 @@ jobs:
   check:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 23
-    env:
-      CHECK_LISTING: ${{ github.event_name == 'push' && github.event.before == 'bd94cc3b0c14bc9b5d7be078041ac68d4504caeb' && github.run_attempt == 1 }}
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,25 +58,6 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Record sent notifications"
           git push origin HEAD:main
-      - name: Remove expired check after ten minutes
-        if: always() && env.CHECK_LISTING == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          end=$(node -p "require('./feed.json').sites.flatMap(s=>s.rows||[]).find(r=>r.checkListing)?.expiresAt||0")
-          if [ "$end" -eq 0 ]; then exit 0; fi
-          while [ "$(date +%s%3N)" -lt "$end" ]; do sleep 2; done
-          node <<'NODE'
-          const fs=require('fs'),feed=require('./feed.json')
-          for(const site of feed.sites)if(site.rows)site.rows=site.rows.filter(r=>!r.checkListing)
-          fs.writeFileSync('feed.json',JSON.stringify(feed))
-          NODE
-          git add feed.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Remove expired check listing"
-          git push origin HEAD:main
-          node -e "require('./published')(require('./feed.json'))"
       - if: steps.notify.outcome == 'failure'
         run: exit 1
 
