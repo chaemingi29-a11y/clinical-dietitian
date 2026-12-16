@@ -13,37 +13,8 @@ concurrency:
   group: clinical
   cancel-in-progress: false
 jobs:
-  test-push:
-    if: github.event_name == 'push' && github.event.before == '1acb6693cd4fbcfbfdf16227bc86ccd217053929' && github.event.head_commit.message == 'Send one approved FCM test to clinical-dietitian-v1 subscribers 20261216-1725' && github.run_attempt == 1 && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      id-token: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts
-      - uses: google-github-actions/auth@v3
-        with:
-          project_id: clinical-jobnote
-          workload_identity_provider: projects/337129284086/locations/global/workloadIdentityPools/jobnote-github/providers/jobs-main
-          service_account: jobnote-push@clinical-jobnote.iam.gserviceaccount.com
-      - name: Send one labeled Android test notification
-        run: |
-          node <<'NODE'
-          const {initializeApp,applicationDefault,deleteApp}=require('firebase-admin/app')
-          const {getMessaging}=require('firebase-admin/messaging')
-          const app=initializeApp({projectId:'clinical-jobnote',credential:applicationDefault()})
-          const data={kind:'clinical',name:'채용노트 · 푸시 테스트',title:'[테스트] 임상영양사 알림 확인 · 실제 채용 아님 (12/16 1차)',url:'https://recruit.incruit.com/khmc/job/2612030002',expiresAt:String(Date.now()+900000)}
-          getMessaging(app).send({topic:'clinical-dietitian-v1',data,android:{priority:'high',ttl:900000}}).then(id=>console.log('FCM accepted:',id)).catch(e=>{console.error(e.code);process.exitCode=1}).finally(()=>deleteApp(app))
-          NODE
   check:
-    if: github.event.head_commit.message != 'Send one approved FCM test to clinical-dietitian-v1 subscribers 20261216-1725' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
