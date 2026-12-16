@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "firebase-admin": "^14.6.0",
     "playwright-core": "^1.66.0",
     "web-push": "^4.0.0"
   }

@@ -66,7 +66,7 @@ public class Main extends Activity {
   });
  }
  final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
- public void onResume(){super.onResume();load();list.postDelayed(expiryCheck,60000);}
+ public void onResume(){super.onResume();JobPush.reconcile(this);load();list.postDelayed(expiryCheck,60000);}
  public void onPause(){list.removeCallbacks(expiryCheck);super.onPause();}
  void load(){
   if(loading)return;loading=true;draw();
@@ -89,7 +89,7 @@ public class Main extends Activity {
  void enable(){
   if(!Poll.configure(this,true)){toast("알림 예약에 실패했어요.");return;}
   if(!Poll.enabled(this)){settings();return;}
-  Poll.notifyUser(this,"welcome","채용노트","임상영양사 공고 알림을 켰어요.","");draw();load();
+  toast("알림을 켰어요. 수집 기록에서 구독 상태를 확인하세요.");draw();load();
  }
  void card(String title,String sub,String url){
   LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
@@ -102,6 +102,7 @@ public class Main extends Activity {
   f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(time));
  }
  void records(JSONObject data,JSONArray sites){
+  pad(text(list,!Poll.enabled(this)?"알림 꺼짐":Poll.prefs(this).getBoolean("pushReady",false)?"FCM 구독 완료 · 30분 보조 조회":"FCM 구독 대기 · 30분 보조 조회",15,ink,true),4,10);
   long until=Poll.prefs(this).getLong("trialUntil",0);
   if(until>System.currentTimeMillis()){
    String code=Poll.prefs(this).getString("trialCode","");

@@ -26,6 +26,7 @@ public class Poll extends JobService {
     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(30*60000L).setPersisted(true).build())==JobScheduler.RESULT_SUCCESS;
   if(!enable)scheduler.cancel(3177);
   prefs(c).edit().putBoolean("enabled",enable).apply();
+  JobPush.reconcile(c);
   return enable;
  }
  static String detail(JSONObject s,JSONObject r){
@@ -45,6 +46,15 @@ public class Poll extends JobService {
    .setContentTitle(name).setContentText(title).setStyle(new Notification.BigTextStyle().bigText(title))
    .setAutoCancel(true).setContentIntent(pi).build();
   c.getSystemService(NotificationManager.class).notify(key,1,n);
+ }
+ static synchronized void postOnce(Context c,String name,String title,String url){
+  if(!enabled(c))return;
+  SharedPreferences p=prefs(c);
+  Set<String> seen=new HashSet<>(p.getStringSet("seen",Collections.emptySet()));
+  String id=name+title.replaceAll("D-[0-9]+|D-Day|\\s","");
+  if(!seen.add(id))return;
+  notifyUser(c,id,name,title,url);
+  p.edit().putStringSet("seen",seen).apply();
  }
  static JSONObject read(Context c){
   try{return new JSONObject(prefs(c).getString("feed","{}"));}catch(Exception e){return new JSONObject();}
@@ -94,17 +104,13 @@ public class Poll extends JobService {
   p.edit().putString("feed",data.toString()).apply();
 
   if(!enabled(c)||System.currentTimeMillis()-stamp>90*60000L)return;
-  Set<String> seen=new HashSet<>(p.getStringSet("seen",Collections.emptySet()));
   for(int i=0;i<sites.length();i++){
    JSONObject s=sites.getJSONObject(i);JSONArray rows=s.optJSONArray("rows");if(rows==null)continue;
    for(int j=0;j<rows.length();j++){
     JSONObject r=rows.getJSONObject(j);if(!r.optBoolean("clinical")||r.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis())continue;
     String title=r.getString("title"),name=s.getString("name");
-    String id=name+title.replaceAll("D-[0-9]+|D-Day|\\s","");
-    if(seen.contains(id)||!enabled(c))continue;
     String link=detail(s,r);
-    notifyUser(c,id,name,title,link==null?"":link);
-    seen.add(id);p.edit().putStringSet("seen",new HashSet<>(seen)).apply();
+    postOnce(c,name,title,link==null?"":link);
    }
   }
  }

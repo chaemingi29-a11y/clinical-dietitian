@@ -1,9 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kr.jobnote.dietitian" android:versionCode="7" android:versionName="1.6">
- <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
  <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <application android:label="채용노트" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+ <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
+ <service android:name=".JobPush" android:exported="false">
+  <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
+ </service>
  <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  </activity>
