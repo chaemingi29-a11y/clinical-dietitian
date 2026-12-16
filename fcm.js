@@ -2,7 +2,7 @@ const {createHash}=require('node:crypto')
 const {initializeApp,applicationDefault,deleteApp}=require('firebase-admin/app')
 const {getMessaging}=require('firebase-admin/messaging')
 const active=require('./server')
-async function sendJobs(sites,seen,send){
+async function sendJobs(sites,seen,send,published){
  let failed=0
  for(const {name,rows} of sites)for(const r of rows||[]){
   if(!r.clinical||r.simulation||!active(r))continue
@@ -11,6 +11,8 @@ async function sendJobs(sites,seen,send){
   const ttl=Math.min(86400000,r.expiresAt-Date.now())
   if(!(ttl>0))continue
   const data={kind:'clinical',name,title:r.title,url:r.url?.startsWith('https://')?r.url:'',expiresAt:String(r.expiresAt)}
+  if(published)data.published=String(published)
+  if(r.deadline)data.deadline=r.deadline
   try{
    await send({topic:'clinical-dietitian-v1',data,android:{priority:'high',ttl}})
    seen.add(id)
@@ -18,7 +20,7 @@ async function sendJobs(sites,seen,send){
  }
  if(failed)throw Error('FCM delivery failed')
 }
-async function deliver(sites,seen){
+async function deliver(sites,seen,published){
  if(!process.env.GOOGLE_APPLICATION_CREDENTIALS){
   if(process.env.GITHUB_ACTIONS)throw Error('Missing Google authentication')
   return
@@ -31,7 +33,7 @@ async function deliver(sites,seen){
    console.log('FCM dry run accepted')
    return
   }
-  await sendJobs(sites,seen,msg=>fcm.send(msg))
+  await sendJobs(sites,seen,msg=>fcm.send(msg),published)
  }
  finally{await deleteApp(app)}
 }

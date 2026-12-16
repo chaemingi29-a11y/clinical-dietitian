@@ -6,7 +6,18 @@ async function test(){
  const sites=[{name:'병원',rows:[r,{...r,title:'만료',expiresAt:1},{...r,title:'일반',clinical:false},{...r,title:'테스트',simulation:true}]}]
  await assert.rejects(sendJobs(sites,seen,async()=>{throw Error()}))
  assert.equal(seen.size,0)
- await sendJobs(sites,seen,m=>sent.push(m))
+ const verify=require('./published')
+ const feed={sites,time:Date.now()}
+ let reads=0
+ const respond=data=>({ok:true,json:async()=>data})
+ await assert.rejects(verify(feed,async()=>respond({...feed,sites:[]}),async()=>{}))
+ await verify(feed,async()=>respond(++reads===1?{...feed,time:1}:feed),async()=>{})
+ assert.equal(reads,2)
+ await sendJobs(sites,seen,m=>sent.push(m),feed.time)
+ assert.equal(sent[0].data.published,String(feed.time))
+ assert.equal(sent[0].data.title,r.title)
+ assert.equal(sent[0].data.expiresAt,String(r.expiresAt))
+ assert.equal(require('./history').eligible({...r},r.expiresAt),false)
  r.title='임상영양사 D-1'
  await sendJobs(sites,seen,m=>sent.push(m))
  assert.equal(sent.length,1)

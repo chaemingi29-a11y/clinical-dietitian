@@ -66,8 +66,11 @@ public class Main extends Activity {
   });
  }
  final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
- public void onResume(){super.onResume();JobPush.reconcile(this);load();list.postDelayed(expiryCheck,60000);}
- public void onPause(){list.removeCallbacks(expiryCheck);super.onPause();}
+ final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
+  if("feed".equals(key)||"pushReady".equals(key))draw();
+ };
+ public void onResume(){super.onResume();Poll.prefs(this).registerOnSharedPreferenceChangeListener(changes);JobPush.reconcile(this);load();list.postDelayed(expiryCheck,60000);}
+ public void onPause(){Poll.prefs(this).unregisterOnSharedPreferenceChangeListener(changes);list.removeCallbacks(expiryCheck);super.onPause();}
  void load(){
   if(loading)return;loading=true;draw();
   Poll.worker.execute(()->{boolean error=false;try{Poll.sync(getApplicationContext());}catch(Exception e){error=true;}

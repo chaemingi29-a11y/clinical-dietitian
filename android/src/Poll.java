@@ -56,6 +56,27 @@ public class Poll extends JobService {
   notifyUser(c,id,name,title,url);
   p.edit().putStringSet("seen",seen).apply();
  }
+ static synchronized boolean cachePush(Context c,String name,String title,String url,long end,long published,String deadline){
+  try{
+   JSONObject feed=read(c);
+   if(feed.optLong("time")>=published)return false;
+   JSONArray sites=feed.optJSONArray("sites");
+   if(sites==null){sites=new JSONArray();feed.put("sites",sites);}
+   JSONObject site=null;
+   for(int i=0;i<sites.length();i++)if(name.equals(sites.getJSONObject(i).optString("name"))){site=sites.getJSONObject(i);break;}
+   if(site==null){site=new JSONObject().put("name",name).put("status","후보 발견");sites.put(site);}
+   JSONArray rows=site.optJSONArray("rows");
+   if(rows==null){rows=new JSONArray();site.put("rows",rows);}
+   for(int i=0;i<rows.length();i++)if(title.equals(rows.getJSONObject(i).optString("title")))return true;
+   JSONObject row=new JSONObject().put("clinical",true).put("title",title).put("expiresAt",end);
+   if(!url.isEmpty())row.put("url",url);
+   if(!deadline.isEmpty())row.put("deadline",deadline);
+   rows.put(row);
+   feed.put("pendingTime",Math.max(published,feed.optLong("pendingTime")));
+   prefs(c).edit().putString("feed",feed.toString()).apply();
+  }catch(JSONException ignored){}
+  return true;
+ }
  static JSONObject read(Context c){
   try{return new JSONObject(prefs(c).getString("feed","{}"));}catch(Exception e){return new JSONObject();}
  }
@@ -101,7 +122,11 @@ public class Poll extends JobService {
    }
   }
   }catch(Exception ignored){/* A malformed test must not block live jobs. */}
-  p.edit().putString("feed",data.toString()).apply();
+  synchronized(Poll.class){
+   JSONObject cached=read(c);
+   if(stamp<Math.max(cached.optLong("pendingTime"),cached.optLong("time")))return;
+   p.edit().putString("feed",data.toString()).apply();
+  }
 
   if(!enabled(c)||System.currentTimeMillis()-stamp>90*60000L)return;
   for(int i=0;i<sites.length();i++){

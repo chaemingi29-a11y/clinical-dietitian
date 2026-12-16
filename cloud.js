@@ -47,11 +47,32 @@ async function main(){
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
  const trial=fs.existsSync('device-trial.json')?JSON.parse(fs.readFileSync('device-trial.json')):null
  const deviceTrial=trial&&trial.expiresAt>time?trial:undefined
+ if(process.env.CHECK_LISTING==='true'){
+  const site=current.find(s=>s.name==='경희의료원')
+  const row={title:'[테스트 · 실제 모집 아님] 임상영양사 목록 및 알림 확인 (10분)',url:'https://recruit.incruit.com/khmc/job/2612030002',clinical:true,checkListing:true,expiresAt:time+600000}
+  if(!site||!require('./clinical').matches(row.title)||!active(row))throw Error('Invalid check')
+  ;(site.rows??=[]).push(row)
+ }
  fs.writeFileSync(file,JSON.stringify({sites:current,time,seen:[...seen],runs:runs.slice(0,48),deviceTrial}))
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))
- try{await require('./fcm').deliver(feed.sites,seen)}
+ if(process.env.CHECK_LISTING==='true'){
+  await require('./published')(feed)
+  const only=feed.sites.map(s=>({...s,rows:(s.rows||[]).filter(r=>r.checkListing)}))
+  if(only.flatMap(s=>s.rows).length!==1)throw Error('Expected exactly one test')
+  const start=seen.size
+  process.env.FCM_VALIDATE='false'
+  await require('./fcm').deliver(only,seen,feed.time)
+  if(seen.size!==start+1)throw Error('Check not accepted')
+  console.log('One test listing accepted by FCM')
+  fs.writeFileSync(file,JSON.stringify({...feed,seen:[...seen]}))
+  return
+ }
+ if(process.env.GITHUB_ACTIONS&&process.env.FCM_VALIDATE!=='true'&&feed.sites.some(s=>s.rows?.length)){
+  await require('./published')(feed)
+ }
+ try{await require('./fcm').deliver(feed.sites,seen,feed.time)}
  catch(e){console.error('FCM delivery failed.',String(e.code||'send-failed').slice(0,64));process.exitCode=1}
  if(process.env.FCM_VALIDATE==='true')return
  for(const key of ['ANDROID_PUSH','IOS_PUSH']){

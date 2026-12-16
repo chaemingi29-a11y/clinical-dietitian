@@ -35,7 +35,11 @@ public class JobPush extends FirebaseMessagingService {
   try{
    long end=Long.parseLong(d.get("expiresAt"));
    if(end<=System.currentTimeMillis())return;
-   Poll.postOnce(this,name,title,d.getOrDefault("url",""));
+   if(!Poll.enabled(this))return;
+   long published=Long.parseLong(d.getOrDefault("published","0"));
+   String url=d.getOrDefault("url","");
+   if(published>0&&!Poll.cachePush(this,name,title,url,end,published,d.getOrDefault("deadline","")))return;
+   Poll.postOnce(this,name,title,url);
   }catch(NumberFormatException ignored){}
  }
 }
