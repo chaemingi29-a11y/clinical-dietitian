@@ -8,6 +8,7 @@ on:
     paths-ignore: [feed.json]
 permissions:
   contents: write
+  id-token: write
 concurrency:
   group: clinical
   cancel-in-progress: false
@@ -26,11 +27,17 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - run: node clinical.test.js && node cloud.test.js && node fcm.test.js && node cloud.js
+      - uses: google-github-actions/auth@v3
+        continue-on-error: true
+        with:
+          project_id: clinical-jobnote
+          workload_identity_provider: projects/337129284086/locations/global/workloadIdentityPools/jobnote-github/providers/jobs-main
+          service_account: jobnote-push@clinical-jobnote.iam.gserviceaccount.com
       - id: notify
         continue-on-error: true
         run: node cloud.js send
         env:
-          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          FCM_VALIDATE: ${{ github.event_name != 'schedule' }}
           IOS_PUSH: ${{ secrets.IOS_PUSH }}
           ANDROID_PUSH: ${{ secrets.ANDROID_PUSH }}
       - name: Save public results

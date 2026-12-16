@@ -51,8 +51,9 @@ async function main(){
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))
- try{await require('./fcm').deliver(feed.sites,seen,process.env.FCM_SERVICE_ACCOUNT)}
- catch{console.error('FCM delivery failed. Check project settings and send permission.');process.exitCode=1}
+ try{await require('./fcm').deliver(feed.sites,seen)}
+ catch(e){console.error('FCM delivery failed.',String(e.code||'send-failed').slice(0,64));process.exitCode=1}
+ if(process.env.FCM_VALIDATE==='true')return
  for(const key of ['ANDROID_PUSH','IOS_PUSH']){
   try{await deliver(feed.sites,process.env[key],seen)}
   catch(e){console.error('Push failed. Check '+key,Number(e.statusCode)||0);process.exitCode=1}

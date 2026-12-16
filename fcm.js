@@ -1,5 +1,5 @@
 const {createHash}=require('node:crypto')
-const {initializeApp,cert,deleteApp}=require('firebase-admin/app')
+const {initializeApp,applicationDefault,deleteApp}=require('firebase-admin/app')
 const {getMessaging}=require('firebase-admin/messaging')
 const active=require('./server')
 async function sendJobs(sites,seen,send){
@@ -18,10 +18,21 @@ async function sendJobs(sites,seen,send){
  }
  if(failed)throw Error('FCM delivery failed')
 }
-async function deliver(sites,seen,secret){
- if(!secret)return
- const app=initializeApp({credential:cert(JSON.parse(secret))},'clinical')
- try{await sendJobs(sites,seen,msg=>getMessaging(app).send(msg))}
+async function deliver(sites,seen){
+ if(!process.env.GOOGLE_APPLICATION_CREDENTIALS){
+  if(process.env.GITHUB_ACTIONS)throw Error('Missing Google authentication')
+  return
+ }
+ const app=initializeApp({projectId:'clinical-jobnote',credential:applicationDefault()},'clinical')
+ try{
+  const fcm=getMessaging(app)
+  if(process.env.FCM_VALIDATE==='true'){
+   await fcm.send({topic:'clinical-dietitian-v1',data:{kind:'validation'}},true)
+   console.log('FCM dry run accepted')
+   return
+  }
+  await sendJobs(sites,seen,msg=>fcm.send(msg))
+ }
  finally{await deleteApp(app)}
 }
 module.exports={deliver,sendJobs}
