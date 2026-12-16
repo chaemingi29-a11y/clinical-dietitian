@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
+    inputs:
+      scheduled_collection:
+        description: Send notifications for new listings
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: [feed.json]
@@ -48,7 +53,7 @@ jobs:
         continue-on-error: true
         run: node cloud.js send
         env:
-          FCM_VALIDATE: ${{ github.event_name != 'schedule' }}
+          FCM_VALIDATE: ${{ github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.scheduled_collection) }}
           IOS_PUSH: ${{ secrets.IOS_PUSH }}
           ANDROID_PUSH: ${{ secrets.ANDROID_PUSH }}
       - name: Save notification history
