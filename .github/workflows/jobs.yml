@@ -1,7 +1,7 @@
-name: Clinical dietitian
+﻿name: Clinical dietitian
 on:
   schedule:
-    - cron: '13,43 * * * *'
+    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -13,20 +13,42 @@ concurrency:
   group: clinical
   cancel-in-progress: false
 jobs:
-  check:
+  due:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      collect: ${{ steps.age.outputs.collect }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: main
+      - id: age
+        run: |
+          node <<'JS' >> "$GITHUB_OUTPUT"
+          const time = Number(require('./feed.json').time)
+          const age = Date.now() - time
+          const recent = age >= 0 && age < 25 * 60000
+          console.log('collect=' + (process.env.GITHUB_EVENT_NAME !== 'schedule' || !recent))
+          JS
+  check:
+    needs: due
+    if: needs.due.outputs.collect == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
-      - run: node clinical.test.js && node cloud.test.js && node fcm.test.js && node cloud.js
+      - run: node clinical.test.js && node history.test.js && node society.test.js && node cloud.test.js && node fcm.test.js && node cloud.js
       - name: Publish listings before sending notifications
         env:
           GH_TOKEN: ${{ github.token }}

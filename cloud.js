@@ -1,4 +1,4 @@
-const fs=require('node:fs'),push=require('web-push'),crypto=require('node:crypto')
+﻿const fs=require('node:fs'),push=require('web-push'),crypto=require('node:crypto')
 const {sites,scan}=require('./scan')
 const active=require('./server')
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex')
@@ -30,12 +30,14 @@ async function main(){
  const current=sites.map(s=>({...s,status:'조회 실패'}))
  if(process.argv[2]!=='send'){
  const blocked=previous.sites?.find(s=>s.url===sanbon?.url&&s.status==='접근 거부 (403)')
- if(sanbon&&blocked){
+ if(sanbon&&blocked&&Date.now()-blocked.lastAttempt<86400000){
  const index=sites.indexOf(sanbon)
- current[index]={...sanbon,status:blocked.status}
+ current[index]={...sanbon,status:blocked.status,lastAttempt:blocked.lastAttempt}
  sites.splice(index,1)
  }
  await scan(s=>{
+ s.lastAttempt=Date.now()
+ console.log(s.name,s.status,'listed',s.listed??'-','checked',s.checked??'-','skipped',s.skipped??'-')
  if(s.rows)s.rows=s.rows.filter(active)
  if(s.status==='후보 발견'&&!s.rows.length)s.status='첫 화면 조회'
  current[current.findIndex(x=>x.url===s.url)]=s

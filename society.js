@@ -1,4 +1,4 @@
-const {matches}=require('./clinical')
+﻿const {matches}=require('./clinical')
 const name='한국임상영양학회'
 const compact=t=>t.replace(/\s/g,'')
 function classify(title,body,posted,now=Date.now()){
@@ -40,7 +40,7 @@ async function collect(page,site){
    rows.push({title:(state==='open'?'[채용 시까지 · 접수 여부 확인] ':'')+item.title,url,clinical:true,source,...require('./history').schedule(item.title,body,item.posted)})
   }catch{skipped++}
  }
- return {...site,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}
+ return {...site,listed:dated,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}
 }
 function dedup(sites){
  const board=sites.find(s=>s.name===name)
