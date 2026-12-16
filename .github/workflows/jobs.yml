@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 23
     env:
-      CHECK_LISTING: ${{ github.event_name == 'push' && github.event.before == '0269cf78fd46fed180432d9116b9a450167ab152' && github.run_attempt == 1 }}
+      CHECK_LISTING: ${{ github.event_name == 'push' && github.event.before == 'bd94cc3b0c14bc9b5d7be078041ac68d4504caeb' && github.run_attempt == 1 }}
     steps:
       - uses: actions/checkout@v4
         with:

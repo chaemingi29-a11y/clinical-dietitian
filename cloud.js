@@ -49,7 +49,7 @@ async function main(){
  const deviceTrial=trial&&trial.expiresAt>time?trial:undefined
  if(process.env.CHECK_LISTING==='true'){
   const site=current.find(s=>s.name==='경희의료원')
-  const row={title:'[테스트 · 실제 모집 아님] 임상영양사 목록 및 알림 확인 (10분)',url:'https://recruit.incruit.com/khmc/job/2612030002',clinical:true,checkListing:true,expiresAt:time+600000}
+  const row={title:'[테스트 2차 · 실제 모집 아님] 임상영양사 목록 및 알림 확인 (10분)',url:'https://recruit.incruit.com/khmc/job/2612030002',clinical:true,checkListing:true,expiresAt:time+600000}
   if(!site||!require('./clinical').matches(row.title)||!active(row))throw Error('Invalid check')
   ;(site.rows??=[]).push(row)
  }
