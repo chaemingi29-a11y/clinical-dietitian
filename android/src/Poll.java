@@ -47,14 +47,15 @@ public class Poll extends JobService {
    .setAutoCancel(true).setContentIntent(pi).build();
   c.getSystemService(NotificationManager.class).notify(key,1,n);
  }
- static synchronized void postOnce(Context c,String name,String title,String url){
-  if(!enabled(c))return;
+ static synchronized boolean postOnce(Context c,String name,String title,String url,String source){
+  if(!enabled(c))return false;
   SharedPreferences p=prefs(c);
   Set<String> seen=new HashSet<>(p.getStringSet("seen",Collections.emptySet()));
   String id=name+title.replaceAll("D-[0-9]+|D-Day|\\s","");
-  if(!seen.add(id))return;
+  if(!seen.add(id))return false;
   notifyUser(c,id,name,title,url);
-  p.edit().putStringSet("seen",seen).apply();
+  p.edit().putStringSet("seen",seen).putLong("postedAt",System.currentTimeMillis()).putString("postedVia",source).apply();
+  return true;
  }
  static synchronized boolean cachePush(Context c,String name,String title,String url,long end,long published,String deadline){
   try{
@@ -135,7 +136,7 @@ public class Poll extends JobService {
     JSONObject r=rows.getJSONObject(j);if(!r.optBoolean("clinical")||r.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis())continue;
     String title=r.getString("title"),name=s.getString("name");
     String link=detail(s,r);
-    postOnce(c,name,title,link==null?"":link);
+    postOnce(c,name,title,link==null?"":link,background?"보조 조회":"앱 열기 · 새로고침");
    }
   }
  }

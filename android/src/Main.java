@@ -69,7 +69,7 @@ public class Main extends Activity {
  }
  final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
  final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
-  if("feed".equals(key)||"pushReady".equals(key))draw();
+  if("feed".equals(key)||"pushReady".equals(key)||"pushStatus".equals(key)||"postedAt".equals(key)||"pushAt".equals(key))draw();
  };
  public void onResume(){super.onResume();Poll.prefs(this).registerOnSharedPreferenceChangeListener(changes);JobPush.reconcile(this);load();list.postDelayed(expiryCheck,60000);}
  public void onPause(){Poll.prefs(this).unregisterOnSharedPreferenceChangeListener(changes);list.removeCallbacks(expiryCheck);super.onPause();}
@@ -106,7 +106,22 @@ public class Main extends Activity {
   SimpleDateFormat f=new SimpleDateFormat("MM.dd HH:mm",Locale.KOREA);
   f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(time));
  }
+ String receipt(long t){
+  if(t<=0)return "기록 없음";
+  SimpleDateFormat f=new SimpleDateFormat("MM.dd HH:mm:ss",Locale.KOREA);
+  f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(t));
+ }
  void records(JSONObject data,JSONArray sites){
+  SharedPreferences diag=Poll.prefs(this);
+  pad(text(list,"이 기기 알림 기록 · 한국 시간\n마지막 푸시 발송  "+receipt(diag.getLong("sentAt",0))+
+    "\n푸시 수신  "+receipt(diag.getLong("pushAt",0))+"  "+diag.getString("pushStatus","")+
+    "\n최근 알림 요청  "+receipt(diag.getLong("postedAt",0))+"  "+diag.getString("postedVia",""),14,ink,false),4,10);
+  action(list,"푸시 구독 다시 연결",v->{
+   if(!Poll.enabled(this)){toast("먼저 알림을 켜 주세요.");return;}
+   diag.edit().putBoolean("pushReady",false).apply();
+   JobPush.reconcile(this);
+   toast("수집 기록에서 FCM 구독 상태를 확인해 주세요.");
+  });
   NotificationChannel ch=getSystemService(NotificationManager.class).getNotificationChannel(Poll.CHANNEL);
   action(list,"알림 설정 열기 · 채널 진동 "+(ch!=null&&ch.shouldVibrate()?"켜짐":"꺼짐"),v->startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
     .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.CHANNEL)));

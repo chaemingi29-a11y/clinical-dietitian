@@ -28,18 +28,22 @@ public class JobPush extends FirebaseMessagingService {
  }
  @Override public void onNewToken(String token){reconcile(this);}
  @Override public void onMessageReceived(RemoteMessage message){
-  if(!("/topics/"+TOPIC).equals(message.getFrom()))return;
+  SharedPreferences p=Poll.prefs(this);
+  p.edit().putLong("pushAt",System.currentTimeMillis()).putLong("sentAt",message.getSentTime()).putString("pushStatus","메시지 확인 중").apply();
+  if(!("/topics/"+TOPIC).equals(message.getFrom())){p.edit().putString("pushStatus","다른 구독 경로").apply();return;}
   Map<String,String> d=message.getData();
   String name=d.get("name"),title=d.get("title");
-  if(name==null||title==null||!"clinical".equals(d.get("kind")))return;
+  if(name==null||title==null||!"clinical".equals(d.get("kind"))){p.edit().putString("pushStatus","공고 외 메시지").apply();return;}
   try{
    long end=Long.parseLong(d.get("expiresAt"));
-   if(end<=System.currentTimeMillis())return;
-   if(!Poll.enabled(this))return;
+   if(end<=System.currentTimeMillis()){p.edit().putString("pushStatus","수신 시 이미 마감").apply();return;}
+   if(!Poll.enabled(this)){p.edit().putString("pushStatus","알림 꺼짐").apply();return;}
    long published=Long.parseLong(d.getOrDefault("published","0"));
    String url=d.getOrDefault("url","");
-   if(published>0&&!Poll.cachePush(this,name,title,url,end,published,d.getOrDefault("deadline","")))return;
-   Poll.postOnce(this,name,title,url);
-  }catch(NumberFormatException ignored){}
+   if(published>0)Poll.cachePush(this,name,title,url,end,published,d.getOrDefault("deadline",""));
+   boolean posted=Poll.postOnce(this,name,title,url,"푸시");
+   p.edit().putString("pushStatus",posted?"알림 요청 완료":"이미 알림 처리됨").apply();
+  }catch(NumberFormatException e){p.edit().putString("pushStatus","공고 날짜 오류").apply();}
+  catch(SecurityException e){p.edit().putString("pushStatus","알림 권한 차단").apply();}
  }
 }
