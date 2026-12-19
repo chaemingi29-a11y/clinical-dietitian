@@ -13,11 +13,13 @@ import java.util.concurrent.*;
 public class Poll extends JobService {
  static final String FEED="https://raw.githubusercontent.com/chaemingi29-a11y/clinical-dietitian/main/feed.json";
  static final String CHANNEL="clinical";
+ static final String ALERT="clinical_alert";
+ static String channel(Context c){return prefs(c).getBoolean("alertMode",false)?ALERT:CHANNEL;}
  static final ExecutorService worker=Executors.newSingleThreadExecutor();
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("note",0);}
  static boolean enabled(Context c){
   NotificationManager m=c.getSystemService(NotificationManager.class);
-  NotificationChannel ch=m.getNotificationChannel(CHANNEL);
+  NotificationChannel ch=m.getNotificationChannel(channel(c));
   return prefs(c).getBoolean("enabled",false)&&m.areNotificationsEnabled()&&ch!=null&&ch.getImportance()>0;
  }
  static boolean configure(Context c,boolean enable){
@@ -42,7 +44,7 @@ public class Poll extends JobService {
  }
  static void notifyUser(Context c,String key,String name,String title,String url){
   PendingIntent pi=PendingIntent.getActivity(c,key.hashCode(),open(c,url),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-  Notification n=new Notification.Builder(c,CHANNEL).setSmallIcon(R.drawable.notice).setColor(0xff137360)
+  Notification n=new Notification.Builder(c,channel(c)).setSmallIcon(R.drawable.notice).setColor(0xff137360)
    .setContentTitle(name).setContentText(title).setStyle(new Notification.BigTextStyle().bigText(title))
    .setAutoCancel(true).setContentIntent(pi).build();
   c.getSystemService(NotificationManager.class).notify(key,1,n);

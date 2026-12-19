@@ -113,6 +113,28 @@ public class Main extends Activity {
  }
  void records(JSONObject data,JSONArray sites){
   SharedPreferences diag=Poll.prefs(this);
+  boolean alert=Poll.ALERT.equals(Poll.channel(this));
+  NotificationChannel ch=getSystemService(NotificationManager.class).getNotificationChannel(Poll.channel(this));
+  android.media.AudioManager audio=getSystemService(android.media.AudioManager.class);
+  int vol=audio.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION);
+  int mode=audio.getRingerMode();
+  String state=mode==android.media.AudioManager.RINGER_MODE_NORMAL?"소리":mode==android.media.AudioManager.RINGER_MODE_VIBRATE?"진동":"무음";
+  String sound=ch==null||ch.getImportance()==0?"차단":ch.getImportance()<NotificationManager.IMPORTANCE_DEFAULT||ch.getSound()==null?"무음":"알림음 설정됨";
+  pad(text(list,"알림 모드 · "+(alert?"소리·진동·팝업":"기본")+"\n채널 · "+sound+" · 진동 "+(ch!=null&&ch.shouldVibrate()?"켜짐":"꺼짐")+
+    "\n휴대폰 · "+state+" · 알림 음량 "+vol+"/"+audio.getStreamMaxVolume(android.media.AudioManager.STREAM_NOTIFICATION),15,ink,true),4,10);
+  action(list,alert?"기본 알림으로 돌아가기":"소리·진동·팝업 모드 켜기",v->{
+   if(!alert){
+    NotificationChannel high=new NotificationChannel(Poll.ALERT,"임상영양사 공고 · 소리와 팝업",NotificationManager.IMPORTANCE_HIGH);
+    high.setSound(Settings.System.DEFAULT_NOTIFICATION_URI,new android.media.AudioAttributes.Builder()
+      .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+    high.setVibrationPattern(new long[]{0,350,180,350});
+    high.enableVibration(true);
+    getSystemService(NotificationManager.class).createNotificationChannel(high);
+   }
+   diag.edit().putBoolean("alertMode",!alert).apply();
+   JobPush.reconcile(this);draw();
+   toast(Poll.enabled(this)?"모드를 변경했어요. 기기 테스트로 확인해 주세요.":"앱과 휴대폰 설정에서 알림을 확인해 주세요.");
+  });
   pad(text(list,"이 기기 알림 기록 · 한국 시간\n마지막 푸시 발송  "+receipt(diag.getLong("sentAt",0))+
     "\n푸시 수신  "+receipt(diag.getLong("pushAt",0))+"  "+diag.getString("pushStatus","")+
     "\n최근 알림 요청  "+receipt(diag.getLong("postedAt",0))+"  "+diag.getString("postedVia",""),14,ink,false),4,10);
@@ -122,12 +144,11 @@ public class Main extends Activity {
    JobPush.reconcile(this);
    toast("수집 기록에서 FCM 구독 상태를 확인해 주세요.");
   });
-  NotificationChannel ch=getSystemService(NotificationManager.class).getNotificationChannel(Poll.CHANNEL);
-  action(list,"알림 설정 열기 · 채널 진동 "+(ch!=null&&ch.shouldVibrate()?"켜짐":"꺼짐"),v->startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.CHANNEL)));
+  action(list,"현재 모드의 알림음과 팝업 설정",v->startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.channel(this))));
   action(list,"이 휴대폰에서만 알림 테스트",v->{
    if(!Poll.enabled(this)){toast("먼저 앱과 휴대폰에서 알림을 켜 주세요.");return;}
-   Poll.notifyUser(this,"local-preview","채용노트 · 알림 테스트","실제 모집 공고가 아닙니다. 소리와 진동을 확인해 주세요.","");
+   Poll.notifyUser(this,"local-preview-"+Poll.channel(this),"채용노트 · 알림 테스트","실제 모집 공고가 아닙니다. 소리와 진동을 확인해 주세요.","");
   });
   pad(text(list,!Poll.enabled(this)?"알림 꺼짐":Poll.prefs(this).getBoolean("pushReady",false)?"FCM 구독 완료 · 30분 보조 조회":"FCM 구독 대기 · 30분 보조 조회",15,ink,true),4,10);
   long until=Poll.prefs(this).getLong("trialUntil",0);
