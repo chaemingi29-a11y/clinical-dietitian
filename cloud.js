@@ -36,16 +36,6 @@ async function main(){
  })
  require('./society').dedup(current)
  const time=Date.now()
- const target=current.find(s=>s.name==='경희의료원')
- for(const [title,when] of [['[테스트 · 실제 모집 아님] 임상영양사 알림 확인 · 12월 19일','18:49'],['[테스트 · 실제 모집 아님] 임상영양사 알림 확인 2차 · 12월 19일','18:59']]){
- const prior=previous.sites?.find(s=>s.name==='경희의료원')?.rows?.find(r=>r.title===title)
- const start=Date.parse('2026-12-19T'+when+':00+09:00')
- const launch=process.env.GITHUB_EVENT_NAME==='workflow_dispatch'&&time>=start&&time<start+600000
- if(target&&(prior?prior.expiresAt>time:launch)){
-  target.rows??=[]
-  target.rows.push(prior||{title,clinical:true,expiresAt:time+600000})
- }
- }
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))

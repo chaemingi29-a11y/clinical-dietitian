@@ -37,7 +37,9 @@ public class Main extends Activity {
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle state){
   super.onCreate(state);
-  getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(Poll.CHANNEL,"새 임상영양사 공고",NotificationManager.IMPORTANCE_DEFAULT));
+  NotificationChannel channel=new NotificationChannel(Poll.CHANNEL,"새 임상영양사 공고",NotificationManager.IMPORTANCE_DEFAULT);
+  channel.enableVibration(true);
+  getSystemService(NotificationManager.class).createNotificationChannel(channel);
   shell=box(null,false);shell.setGravity(Gravity.TOP);shell.setBackgroundColor(0xfff1f6f4);
   shell.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop()+dp(10),dp(16)+i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
@@ -105,6 +107,13 @@ public class Main extends Activity {
   f.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));return f.format(new Date(time));
  }
  void records(JSONObject data,JSONArray sites){
+  NotificationChannel ch=getSystemService(NotificationManager.class).getNotificationChannel(Poll.CHANNEL);
+  action(list,"알림 설정 열기 · 채널 진동 "+(ch!=null&&ch.shouldVibrate()?"켜짐":"꺼짐"),v->startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.CHANNEL)));
+  action(list,"이 휴대폰에서만 알림 테스트",v->{
+   if(!Poll.enabled(this)){toast("먼저 앱과 휴대폰에서 알림을 켜 주세요.");return;}
+   Poll.notifyUser(this,"local-preview","채용노트 · 알림 테스트","실제 모집 공고가 아닙니다. 소리와 진동을 확인해 주세요.","");
+  });
   pad(text(list,!Poll.enabled(this)?"알림 꺼짐":Poll.prefs(this).getBoolean("pushReady",false)?"FCM 구독 완료 · 30분 보조 조회":"FCM 구독 대기 · 30분 보조 조회",15,ink,true),4,10);
   long until=Poll.prefs(this).getLong("trialUntil",0);
   if(until>System.currentTimeMillis()){
