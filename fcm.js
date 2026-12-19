@@ -6,7 +6,8 @@ async function sendJobs(sites,seen,send,published){
  let failed=0
  for(const {name,rows} of sites)for(const r of rows||[]){
   if(!r.clinical||r.simulation||!active(r))continue
-  const id=createHash('sha256').update('fcm:'+name+r.title.replace(/D-\d+|D-Day|\s/g,'')).digest('hex')
+  const key=r.url?.startsWith('https://')?'url:'+r.url:r.title.replace(/D-\d+|D-Day|\s/g,'')
+  const id=createHash('sha256').update('fcm:'+name+key).digest('hex')
   if(seen.has(id))continue
   const ttl=Math.min(86400000,r.expiresAt-Date.now())
   if(!(ttl>0))continue

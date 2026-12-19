@@ -22,11 +22,19 @@ public class Poll extends JobService {
   NotificationChannel ch=m.getNotificationChannel(channel(c));
   return prefs(c).getBoolean("enabled",false)&&m.areNotificationsEnabled()&&ch!=null&&ch.getImportance()>0;
  }
- static boolean configure(Context c,boolean enable){
+ static void backup(Context c){
   JobScheduler scheduler=c.getSystemService(JobScheduler.class);
-  if(enable)enable=scheduler.schedule(new JobInfo.Builder(3177,new ComponentName(c,Poll.class))
-    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(30*60000L).setPersisted(true).build())==JobScheduler.RESULT_SUCCESS;
-  if(!enable)scheduler.cancel(3177);
+  boolean ok=false;
+  try{
+   JobInfo job=scheduler.getPendingJob(3177);
+   ok=(job!=null&&job.getIntervalMillis()==900000L)||scheduler.schedule(new JobInfo.Builder(3177,new ComponentName(c,Poll.class))
+    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(900000L).setPersisted(true).build())==JobScheduler.RESULT_SUCCESS;
+  }catch(RuntimeException ignored){}
+  prefs(c).edit().putBoolean("backupReady",ok).apply();
+ }
+ static boolean configure(Context c,boolean enable){
+  if(enable)backup(c);
+  else c.getSystemService(JobScheduler.class).cancel(3177);
   prefs(c).edit().putBoolean("enabled",enable).apply();
   JobPush.reconcile(c);
   return enable;
@@ -53,11 +61,14 @@ public class Poll extends JobService {
   if(!enabled(c))return false;
   SharedPreferences p=prefs(c);
   Set<String> seen=new HashSet<>(p.getStringSet("seen",Collections.emptySet()));
-  String id=name+title.replaceAll("D-[0-9]+|D-Day|\\s","");
+  String id=identity(name,title,url);
   if(!seen.add(id))return false;
   notifyUser(c,id,name,title,url);
   p.edit().putStringSet("seen",seen).putLong("postedAt",System.currentTimeMillis()).putString("postedVia",source).apply();
   return true;
+ }
+ static String identity(String name,String title,String url){
+  return name+(url!=null&&url.startsWith("https://")?"url:"+url:title.replaceAll("D-[0-9]+|D-Day|\\s",""));
  }
  static synchronized boolean cachePush(Context c,String name,String title,String url,long end,long published,String deadline){
   try{
@@ -70,7 +81,10 @@ public class Poll extends JobService {
    if(site==null){site=new JSONObject().put("name",name).put("status","후보 발견");sites.put(site);}
    JSONArray rows=site.optJSONArray("rows");
    if(rows==null){rows=new JSONArray();site.put("rows",rows);}
-   for(int i=0;i<rows.length();i++)if(title.equals(rows.getJSONObject(i).optString("title")))return true;
+   for(int i=0;i<rows.length();i++){
+    JSONObject existing=rows.getJSONObject(i);
+    if(identity(name,title,url).equals(identity(name,existing.optString("title"),detail(site,existing))))return true;
+   }
    JSONObject row=new JSONObject().put("clinical",true).put("title",title).put("expiresAt",end);
    if(!url.isEmpty())row.put("url",url);
    if(!deadline.isEmpty())row.put("deadline",deadline);
@@ -93,6 +107,7 @@ public class Poll extends JobService {
    String line;while((line=in.readLine())!=null)buf.append(line);
   }finally{conn.disconnect();}
   JSONObject data=new JSONObject(buf.toString());
+  if(background)prefs(c).edit().putLong("backupAt",System.currentTimeMillis()).apply();
   JSONArray sites=data.getJSONArray("sites");
   SharedPreferences p=prefs(c);
   long stamp=data.getLong("time");
@@ -145,6 +160,7 @@ public class Poll extends JobService {
  Future<?> task;
  public boolean onStartJob(JobParameters params){
   task=worker.submit(()->{boolean retry=false;try{sync(this,true);}catch(Exception e){retry=true;}
+   if(enabled(this)&&!prefs(this).getBoolean("pushReady",false))JobPush.reconcile(this);
    if(!Thread.currentThread().isInterrupted())jobFinished(params,retry);});
   return true;
  }

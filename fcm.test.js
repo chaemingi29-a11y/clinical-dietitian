@@ -24,6 +24,12 @@ async function test(){
  assert.equal(sent[0].topic,'clinical-dietitian-v1')
  assert.equal(sent[0].data.url,r.url)
  assert(sent[0].android.ttl<=600000)
+ r.url='https://example.org/2'
+ await sendJobs(sites,seen,m=>sent.push(m))
+ assert.equal(sent.length,2)
+ r.title='임상영양사 채용 D-Day'
+ await sendJobs(sites,seen,m=>sent.push(m))
+ assert.equal(sent.length,2)
  console.log('FCM mock PASS')
 }
 test()

@@ -13,7 +13,9 @@ public class JobPush extends FirebaseMessagingService {
  static void reconcile(Context c){
   Context app=c.getApplicationContext();
   SharedPreferences prefs=Poll.prefs(app);
-  if(FirebaseApp.getApps(app).isEmpty())return;
+  if(FirebaseApp.getApps(app).isEmpty()){
+   prefs.edit().putBoolean("pushReady",false).putString("pushError","Firebase 시작 실패").apply();return;
+  }
   boolean enable=Poll.enabled(app);
   FirebaseMessaging f=FirebaseMessaging.getInstance();
   f.setAutoInitEnabled(enable);
@@ -22,11 +24,15 @@ public class JobPush extends FirebaseMessagingService {
   (enable?f.subscribeToTopic(TOPIC):f.unsubscribeFromTopic(TOPIC)).addOnCompleteListener(task->{
    if(enable!=Poll.enabled(app))return;
    SharedPreferences.Editor editor=prefs.edit().putBoolean("pushReady",enable&&task.isSuccessful());
+   editor.putString("pushError",enable&&!task.isSuccessful()?"구독 실패 · 자동 재시도 예정":"");
    if(!enable&&task.isSuccessful())editor.remove("pushRequested");
    editor.apply();
   });
  }
- @Override public void onNewToken(String token){reconcile(this);}
+ @Override public void onNewToken(String token){
+  Poll.prefs(this).edit().putBoolean("pushReady",false).apply();
+  reconcile(this);
+ }
  @Override public void onMessageReceived(RemoteMessage message){
   SharedPreferences p=Poll.prefs(this);
   p.edit().putLong("pushAt",System.currentTimeMillis()).putLong("sentAt",message.getSentTime()).putString("pushStatus","메시지 확인 중").apply();

@@ -69,9 +69,9 @@ public class Main extends Activity {
  }
  final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
  final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
-  if("feed".equals(key)||"pushReady".equals(key)||"pushStatus".equals(key)||"postedAt".equals(key)||"pushAt".equals(key))draw();
+  if("feed".equals(key)||"pushReady".equals(key)||"pushError".equals(key)||"pushStatus".equals(key)||"postedAt".equals(key)||"pushAt".equals(key)||"backupAt".equals(key))draw();
  };
- public void onResume(){super.onResume();Poll.prefs(this).registerOnSharedPreferenceChangeListener(changes);JobPush.reconcile(this);load();list.postDelayed(expiryCheck,60000);}
+ public void onResume(){super.onResume();Poll.prefs(this).registerOnSharedPreferenceChangeListener(changes);if(Poll.enabled(this))Poll.backup(this);JobPush.reconcile(this);load();list.postDelayed(expiryCheck,60000);}
  public void onPause(){Poll.prefs(this).unregisterOnSharedPreferenceChangeListener(changes);list.removeCallbacks(expiryCheck);super.onPause();}
  void load(){
   if(loading)return;loading=true;draw();
@@ -132,6 +132,7 @@ public class Main extends Activity {
     getSystemService(NotificationManager.class).createNotificationChannel(high);
    }
    diag.edit().putBoolean("alertMode",!alert).apply();
+   if(Poll.enabled(this))Poll.backup(this);
    JobPush.reconcile(this);draw();
    toast(Poll.enabled(this)?"모드를 변경했어요. 기기 테스트로 확인해 주세요.":"앱과 휴대폰 설정에서 알림을 확인해 주세요.");
   });
@@ -150,7 +151,10 @@ public class Main extends Activity {
    if(!Poll.enabled(this)){toast("먼저 앱과 휴대폰에서 알림을 켜 주세요.");return;}
    Poll.notifyUser(this,"local-preview-"+Poll.channel(this),"채용노트 · 알림 테스트","실제 모집 공고가 아닙니다. 소리와 진동을 확인해 주세요.","");
   });
-  pad(text(list,!Poll.enabled(this)?"알림 꺼짐":Poll.prefs(this).getBoolean("pushReady",false)?"FCM 구독 완료 · 30분 보조 조회":"FCM 구독 대기 · 30분 보조 조회",15,ink,true),4,10);
+  String error=diag.getString("pushError","");
+  String sub=diag.getBoolean("pushReady",false)?"FCM 구독 완료":error.isEmpty()?"FCM 구독 대기":error;
+  pad(text(list,!Poll.enabled(this)?"알림 꺼짐":sub+"\n"+(diag.getBoolean("backupReady",false)?"보조 조회 · 15분 주기 요청":"보조 조회 예약 실패")+
+    "\n최근 보조 조회  "+receipt(diag.getLong("backupAt",0)),15,ink,true),4,10);
   long until=Poll.prefs(this).getLong("trialUntil",0);
   if(until>System.currentTimeMillis()){
    String code=Poll.prefs(this).getString("trialCode","");
@@ -167,7 +171,7 @@ public class Main extends Activity {
   pad(text(list,"최근 수집 · 한국 시간",15,ink,true),2,9);
   for(int i=0;i<Math.min(6,runs.length());i++){
    JSONObject r=runs.optJSONObject(i);String event=r.optString("event");
-   card(stamp(r.optLong("time"))+"   "+("schedule".equals(event)?"예약 실행":"push".equals(event)?"배포 실행":"기타 실행"),
+   card(stamp(r.optLong("time"))+"   "+("schedule".equals(event)?"예약 실행":"workflow_dispatch".equals(event)?"외부 요청":"push".equals(event)?"배포 실행":"기타 실행"),
     "목록 "+r.optInt("read")+"곳 · 본문 "+r.optInt("checked")+"건 · 미확인 "+r.optInt("skipped")+"건\n임상영양사 "+r.optInt("matches")+"건",null);
   }
   pad(text(list,"읽은 본문 예시 · 알림 대상과 별도",15,ink,true),2,9);
@@ -203,7 +207,7 @@ public class Main extends Activity {
    boolean selected=tab==(logs?history:all?hospitals:posts);bg(tab,selected?green:white,12);tab.setTextColor(selected?white:green);
   }
   query.setVisibility(logs?View.GONE:View.VISIBLE);
-  long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>5400000;
+  long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>1500000;
   String stamp=stamp(t);
   headline.setText(t==0?"첫 조회 준비 중":sites.length()+"개 기관 등록   ·   "+issues+"곳 확인 필요");
   if(!all&&!logs)headline.setText("마감까지 표시 · 기한 미정은 7일");
@@ -215,7 +219,7 @@ public class Main extends Activity {
   if(logs)records(feed,sites);
   if(!logs&&!all&&t>0&&(failed||stale))card("현재 공고 유무를 확인할 수 없어요","이전 수집 결과입니다. 수집 기록에서 최근 실행을 확인하세요.",null);
   if(list.getChildCount()==0)card(t==0?(loading?"불러오는 중…":"공고를 가져오지 못했어요"):q.isEmpty()?"확인된 임상영양사 공고가 없어요":"검색 결과가 없어요",t==0?"네트워크 연결 후 다시 시도하세요.":q.isEmpty()?"기관별 현황에서 각 병원의 채용 페이지를 열 수 있어요.":"검색어나 선택한 탭을 확인해 주세요.",null);
-  if(!logs)action(list,"수집 기록 보기  →",v->{logs=true;all=false;draw();});
+  if(!logs)action(list,"알림 설정 · 수집 기록  →",v->{logs=true;all=false;draw();});
   pad(text(list,"새로고침은 서버에 저장된 결과를 불러옵니다. 첫 화면과 일부 본문만 조회해 공고가 누락될 수 있어요. 기기 절전 상태와 수집 일정에 따라 알림이 늦어질 수 있어요.",13,muted,false),4,12);
  }
 }

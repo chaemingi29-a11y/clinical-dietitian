@@ -22,7 +22,7 @@
 | [국립암센터](https://ncc.recruiter.co.kr/career/jobs) | 페이지 제목 확인 |
 | [국민건강보험일산병원](https://nhimc.recruiter.co.kr/career/jobs) | 접속 확인 불가 |
 | [한림대학교의료원](https://recruit.hallym.or.kr/hrt_p10_list.jsp) | 접속 확인 불가 |
-| [국립중앙의료원](https://nmc.recruiter.co.kr/app/jobnotice/list) | 도메인만 확인 |
+| [국립중앙의료원](https://nmc.recruiter.co.kr/career/jobposting) | 채용 목록 및 상세 확인 |
 | [중앙보훈병원](https://www.bohun.or.kr/seoul/na/ntt/selectNttList.do?mi=32253&bbsId=1158) | 페이지 제목 확인 |
 | [차병원·차바이오그룹](https://recruit.chamc.co.kr/page.ckd#/recruit/announcement) | 페이지 제목 확인 |
 | [인제대학교백병원](https://www.paik.ac.kr/recruit/user/job/list.do?menuNo=2400004) | 접속 확인 불가 |
