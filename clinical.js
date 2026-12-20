@@ -38,6 +38,8 @@ async function clinicalOnly(page,rows,board){
  for(const raw of rows){
  const row={title:raw.label||raw.title,url:detailURL(raw.url,page.url(),board)}
  if(!require('./week').titleMatch(row.title))continue
+ Object.assign(row,require('./history').schedule(raw.title,'',raw.posted))
+ Object.assign(row,require('./history').status(raw.title))
  if(!row.url||new URL(row.url).origin!==new URL(page.url()).origin){
  result.push({...row,clinical:true});if(!row.url)skipped++;continue
  }
@@ -50,10 +52,15 @@ async function clinicalOnly(page,rows,board){
  if(!response?.ok()||!detailURL(detail.url(),page.url(),board)){skipped++;continue}
  const body=await detail.locator('body').innerText({timeout:3000})
  if(!body.trim()){skipped++;continue}
- const {deadline}=require('./history').schedule(raw.title,body)
  const registration=body.match(/(?:등록일|게시일|작성일)\s*[:：]?\s*(20\d\d)[.\/-](\d{1,2})[.\/-](\d{1,2})/)
  row.posted=registration?[registration[1],registration[2].padStart(2,'0'),registration[3].padStart(2,'0')].join('-'):raw.posted
- row.deadline=deadline
+ const period=require('./history').schedule(raw.title,body,row.posted)
+ Object.assign(row,require('./history').status(raw.title,body))
+ if(period.deadline||period.open){
+  if(period.open){delete row.deadline;delete row.endTime;delete row.expiresAt}
+  else delete row.open
+  Object.assign(row,period)
+ }
  checked++
  if(samples.length<2)samples.push({title:row.title,url:row.url})
  }catch{skipped++}finally{result.push({...row,clinical:true});await detail.close()}

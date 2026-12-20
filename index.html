@@ -4,11 +4,17 @@
 </style><main><header><b>✳ 영양사 채용노트</b><nav><button id=bell>알림 켜기</button><button id=refresh>새로고침</button></nav></header>
 <section><small>병원 채용 모니터링　 /　 10분 간격</small><h1>임상영양사 채용공고</h1><div id=info>조회 준비 중</div><input id=query placeholder="병원명 또는 공고 검색"></section>
 <nav id=tabs></nav><p id=status></p><div id=list></div>
-<footer>첫 화면의 제목에 ‘임상영양사’가 포함된 공고를 7일간 모읍니다. 접수 여부는 원문에서 확인하세요. <p id="hint">실행 창과 이 탭을 열어 두면 새 임상영양사 후보를 브라우저로 알려드립니다.</p></footer></main>
+<footer>제목에 ‘임상영양사’가 포함된 공고를 접수 마감까지 표시합니다. 접수 여부는 원문에서 확인하세요. <p id="hint">실행 창과 이 탭을 열어 두면 새 임상영양사 후보를 브라우저로 알려드립니다.</p></footer></main>
 <script>
 const $=id=>document.getElementById(id)
 let mode=0,data
 function item(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function period(r){
+ const from=r.startDate?r.startDate.replaceAll('-','.')+(r.startTime?' '+r.startTime:'')+' ~ ':''
+ if(!r.deadline)return from+(r.open?'채용 시까지':'마감일 미확인')
+ const days=Date.parse(r.deadline)/86400000-Math.floor((Date.now()+32400000)/86400000)
+ return (from||'접수 마감 ')+r.deadline.replaceAll('-','.')+(r.endTime?' '+r.endTime:'')+' · '+(days===0?'오늘 마감':days>0?'D-'+days:'마감')
+}
 function draw(){
  if(!data)return
  const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).filter(r=>!r.expiresAt||r.expiresAt>Date.now()).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
@@ -27,7 +33,7 @@ function draw(){
  const a=item('a',r.title||r.name,line);a.href=r.url;a.target='_blank';a.rel='noopener noreferrer'
  line.style.cursor='pointer';line.onclick=e=>{if(!e.target.closest('a'))a.click()}
  }else item('b',r.title+' · 상세 링크 미확인',line)
- item('span',r.title?r.name+(r.deadline?' · '+r.deadline+' 마감':''):[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
+ item('span',r.title?r.name+' · '+period(r):[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
  }
  if(!l.children.length)item('article',data.busy?'조회 중입니다':$('query').value?'검색 결과가 없습니다':'조회한 첫 화면에서 일치하는 공고를 찾지 못했습니다.',l)
  if(!data.key&&!data.busy&&data.time&&localStorage.enabled&&Notification.permission==='granted'){

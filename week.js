@@ -1,5 +1,9 @@
 const {createHash}=require('node:crypto')
-const week=7*86400000
+function cutoff(row){
+ if(!row.deadline)return
+ const t=Date.parse(row.deadline+'T'+(row.endTime||'24:00')+':00+09:00')
+ if(Number.isFinite(t))return t
+}
 function titleMatch(title){
  const t=title.replace(/\s/g,'')
  return t.includes('임상영양사')&&!/^\[본문확인|합격자|결과발표|수련생|교육생/.test(t)
@@ -10,6 +14,7 @@ function key(site,row){
 }
 function merge(current,previous,now=Date.now()){
  const starts={...previous.listingStarts}
+ const periods={...previous.listingPeriods}
  for(const site of current){
   const old=previous.sites?.find(s=>s.name===site.name)
   const entries=new Map()
@@ -21,16 +26,36 @@ function merge(current,previous,now=Date.now()){
    if(posted>now)continue
    const start=Math.min(first,Number.isFinite(posted)?posted:first)
    starts[id]=start
-   const expiresAt=start+week
-   if(expiresAt<=now){entries.delete(id);continue}
+   const saved=periods[id]||{}
+   const dates={...saved}
+   // Do not re-announce undated listings already retired before this migration.
+   if(!previous.listingPeriods&&previous.listingStarts?.[id]&&!old?.rows?.some(r=>key(site,r)===id))dates.archived=true
+   if(row.startDate){
+    dates.startDate=row.startDate
+    dates.startTime=row.startTime||((saved.startDate===row.startDate)?saved.startTime:undefined)
+   }
+   if(row.open){
+    dates.open=true
+    delete dates.deadline
+    delete dates.endTime
+   }else if(cutoff(row)){
+    delete dates.archived
+    dates.deadline=row.deadline
+    dates.endTime=row.endTime||((saved.deadline===row.deadline)?saved.endTime:undefined)
+    delete dates.open
+   }
+   if(row.closed)dates.closed=true
+   else if(row.confirmedActive)delete dates.closed
+   periods[id]=dates
+   const expiresAt=cutoff(dates)
+   if(dates.archived||dates.closed||expiresAt<=now){entries.delete(id);continue}
    const prior=entries.get(id)
-   entries.set(id,{title:row.title,url:row.url,clinical:true,firstSeen:start,expiresAt,
-    posted:row.posted||prior?.posted,deadline:row.deadline||prior?.deadline,source:row.source})
+   entries.set(id,{title:row.title,url:row.url,clinical:true,firstSeen:start,expiresAt,...dates,
+    posted:row.posted||prior?.posted,source:row.source})
   }
   site.rows=[...entries.values()].sort((a,b)=>b.firstSeen-a.firstSeen)
   if(site.status==='후보 발견'&&!site.rows.length)site.status='첫 화면 조회'
  }
- // Keep start times after removal so a long-running listing cannot restart its week.
- return starts
+ return {listingStarts:starts,listingPeriods:periods}
 }
 module.exports={merge,titleMatch}

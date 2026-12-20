@@ -30,6 +30,10 @@ async function test(){
  r.title='임상영양사 채용 D-Day'
  await sendJobs(sites,seen,m=>sent.push(m))
  assert.equal(sent.length,2)
+ const open={clinical:true,title:'임상영양사 채용',open:true,firstSeen:Date.now(),url:'https://example.org/3'}
+ await sendJobs([{name:'병원',rows:[open]}],seen,m=>sent.push(m))
+ assert.equal(sent[2].data.open,'true')
+ assert.equal(sent[2].android.ttl,86400000)
  console.log('FCM mock PASS')
 }
 test()

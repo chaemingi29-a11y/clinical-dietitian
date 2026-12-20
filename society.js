@@ -25,22 +25,27 @@ async function collect(page,site){
   dated++
   if(!require('./week').titleMatch(item.title))continue
   const url='https://p.korscn.or.kr/main/sub.html?Mode=view&boardID=www15&num='+id+'&page=1'
-  const row={title:item.title,url,clinical:true,posted:item.posted}
+  const row={title:item.title,url,clinical:true,...require('./history').schedule(item.title,'',item.posted),...require('./history').status(item.title)}
   rows.push(row)
-  if(Date.now()-Date.parse(item.posted+'T00:00:00+09:00')>45*86400000||/수련영양사|연수영양사/.test(item.title))continue
+  if(/수련영양사|연수영양사/.test(item.title)){rows.pop();continue}
   try{
    const r=await page.goto(item.url,{waitUntil:'domcontentloaded',timeout:15000})
    if(!r?.ok()){skipped++;continue}
    await page.waitForFunction(()=>document.body.innerText.includes('등록일')&&document.body.innerText.length>500,null,{timeout:8000})
    const body=(await page.locator('body').innerText()).split('등록일').slice(1).join('등록일').split('\n').slice(1).join('\n')
    const state=classify(item.title,body,item.posted)
+   const dates=require('./history').schedule(item.title,body,item.posted)
+   if(dates.open){delete row.deadline;delete row.endTime;delete row.expiresAt}
+   if(dates.deadline)delete row.open
+   Object.assign(row,dates)
+   Object.assign(row,require('./history').status(item.title,body))
+   if(state==='exclude'){rows.pop();continue}
    checked++
    samples.push({title:({closed:'[접수 종료] ',open:'[채용 시까지] ',unknown:'[기간 미확인] ',exclude:'[직종 제외] ',active:'[모집] '})[state]+item.title,url})
    if(state==='closed'||state==='exclude')continue
    const links=[...body.matchAll(/https:\/\/[^\s<>"']+/g)].map(m=>m[0]).concat(await page.locator('a[href^="https://"]').evaluateAll(as=>as.map(a=>a.href)))
    const source=links.find(x=>/recruit|jobnotice|\/job\/|\/career\/jobs/.test(x)&&!x.includes('korscn.or.kr'))
    row.source=source
-   row.deadline=require('./history').schedule(item.title,body,item.posted).deadline
   }catch{skipped++}
  }
  return {...site,listed:dated,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}

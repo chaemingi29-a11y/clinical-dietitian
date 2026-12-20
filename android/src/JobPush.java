@@ -46,7 +46,7 @@ public class JobPush extends FirebaseMessagingService {
    if(!Poll.enabled(this)){p.edit().putString("pushStatus","알림 꺼짐").apply();return;}
    long published=Long.parseLong(d.getOrDefault("published","0"));
    String url=d.getOrDefault("url","");
-   if(published>0)Poll.cachePush(this,name,title,url,end,published,d.getOrDefault("deadline",""));
+   if(published>0)Poll.cachePush(this,name,title,url,end,published,d);
    boolean posted=Poll.postOnce(this,name,title,url,"푸시");
    p.edit().putString("pushStatus",posted?"알림 요청 완료":"이미 알림 처리됨").apply();
   }catch(NumberFormatException e){p.edit().putString("pushStatus","공고 날짜 오류").apply();}

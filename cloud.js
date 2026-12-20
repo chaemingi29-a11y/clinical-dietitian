@@ -33,14 +33,14 @@ async function main(){
  current[current.findIndex(x=>x.url===s.url)]=s
  })
  const time=Date.now()
- const listingStarts=require('./week').merge(current,previous,time)
+ const periods=require('./week').merge(current,previous,time)
  require('./society').dedup(current)
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
  const trial=fs.existsSync('device-trial.json')?JSON.parse(fs.readFileSync('device-trial.json')):null
  const deviceTrial=trial&&trial.expiresAt>time?trial:undefined
- fs.writeFileSync(file,JSON.stringify({sites:current,time,listingStarts,seen:[...seen],runs:runs.slice(0,48),deviceTrial}))
+ fs.writeFileSync(file,JSON.stringify({sites:current,time,...periods,seen:[...seen],runs:runs.slice(0,48),deviceTrial}))
  return
  }
  const feed=JSON.parse(fs.readFileSync(file))

@@ -96,6 +96,19 @@ public class Main extends Activity {
   if(!Poll.enabled(this)){settings();return;}
   toast("알림을 켰어요. 수집 기록에서 구독 상태를 확인하세요.");draw();load();
  }
+ String period(JSONObject r){
+  String start=r.optString("startDate"),end=r.optString("deadline");
+  String from=start.isEmpty()?"":start.replace('-','.')+(r.optString("startTime").isEmpty()?"":" "+r.optString("startTime"))+" ~ ";
+  if(end.isEmpty())return "접수기간  "+from+(r.optBoolean("open")?"채용 시까지":"마감일 미확인");
+  java.time.LocalDate today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+  String left="";
+  try{
+   long days=java.time.temporal.ChronoUnit.DAYS.between(today,java.time.LocalDate.parse(end));
+   left=days==0?"오늘 마감":days>0?"D-"+days:"마감";
+  }catch(java.time.DateTimeException ignored){}
+  return (from.isEmpty()?"접수 마감  ":"접수기간  ")+from+end.replace('-','.')+
+   (r.optString("endTime").isEmpty()?"":" "+r.optString("endTime"))+"  ·  "+left;
+ }
  void card(String title,String sub,String url){
   LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
   text(row,title,16,ink,true);gap(row,5);text(row,sub,13,muted,false);
@@ -199,8 +212,7 @@ public class Main extends Activity {
     JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical")||r.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis())continue;count++;
     String t=r.optString("title");
     String link=Poll.detail(site,r);
-    if(!all&&!logs&&(name+t).contains(q))card(t,name+(r.has("deadline")?" · "+r.optString("deadline")+" 마감":"")+(link==null?" · 상세 링크 미확인":" · 공고 상세 보기 ↗")+
-     (r.has("expiresAt")?"\n"+stamp(r.optLong("expiresAt"))+"까지 목록에 표시":""),link);
+    if(!all&&!logs&&(name+t).contains(q))card(t,name+(link==null?" · 상세 링크 미확인":" · 공고 상세 보기 ↗")+"\n"+period(r),link);
    }
   }
   posts.setText("임상영양사 "+count);hospitals.setText("기관  "+sites.length());
@@ -211,7 +223,7 @@ public class Main extends Activity {
   long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>1500000;
   String stamp=stamp(t);
   headline.setText(t==0?"첫 조회 준비 중":sites.length()+"개 기관 등록   ·   "+issues+"곳 확인 필요");
-  if(!all&&!logs)headline.setText("게시일부터 7일 · 게시일 미상은 첫 확인부터 7일");
+  if(!all&&!logs)headline.setText("접수 마감까지 표시 · 한국 시간 기준");
   JSONArray runs=feed.optJSONArray("runs");
   JSONObject last=runs==null?null:runs.optJSONObject(0);
   status.setTextColor(failed||stale?0xffa23d12:muted);
@@ -221,6 +233,6 @@ public class Main extends Activity {
   if(!logs&&!all&&t>0&&(failed||stale))card("현재 공고 유무를 확인할 수 없어요","이전 수집 결과입니다. 수집 기록에서 최근 실행을 확인하세요.",null);
   if(list.getChildCount()==0)card(t==0?(loading?"불러오는 중…":"공고를 가져오지 못했어요"):q.isEmpty()?"확인된 임상영양사 공고가 없어요":"검색 결과가 없어요",t==0?"네트워크 연결 후 다시 시도하세요.":q.isEmpty()?"기관별 현황에서 각 병원의 채용 페이지를 열 수 있어요.":"검색어나 선택한 탭을 확인해 주세요.",null);
   if(!logs)action(list,"알림 설정 · 수집 기록  →",v->{logs=true;all=false;draw();});
-  pad(text(list,"첫 화면의 제목에 ‘임상영양사’가 포함된 공고를 모아요. 7일 안에 접수가 끝날 수 있으니 원문을 확인해 주세요.",13,muted,false),4,12);
+  pad(text(list,"첫 화면의 제목에 ‘임상영양사’가 포함된 공고를 모아요. 마감 시간이 없으면 마감일이 끝날 때까지 표시해요. 접수 여부는 원문을 확인해 주세요.",13,muted,false),4,12);
  }
 }

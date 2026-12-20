@@ -4,11 +4,17 @@
 header b{display:flex;align-items:center;gap:9px}header img{border-radius:9px}details{background:white;border:1px solid #d3e2de;border-radius:12px;margin-bottom:16px;padding:12px 16px}summary{color:#086c58;font-weight:bold;cursor:pointer}ol{padding-left:22px}li+li{margin-top:6px}@media(display-mode:standalone){#install{display:none}}</style><main><header><b><img src="./apple-touch-icon.png" alt="" width="34" height="34">영양사 채용노트</b><nav><button id=bell>알림 켜기</button><button id=refresh>새로고침</button></nav></header>
 <details id="install"><summary>아이폰 홈 화면에 추가</summary><ol><li>아이폰 Safari에서 이 페이지를 열고 <b>공유</b>를 눌러 주세요.</li><li><b>홈 화면에 추가</b>를 선택하세요. 안 보이면 <b>동작 편집</b>에서 추가할 수 있어요.</li><li><b>웹 앱으로 열기</b>가 보이면 켜고 <b>추가</b>를 누르세요.</li></ol><p>홈 화면에 초록색 새싹 아이콘이 생겨요. 알림은 아이콘으로 앱을 연 뒤 따로 설정할 수 있어요.</p></details><section><small>병원 채용 모니터링　 /　 30분 간격</small><h1>임상영양사 채용공고</h1><div id=info>조회 준비 중</div><input id=query placeholder="병원명 또는 공고 검색"></section>
 <article id="connect" hidden>GitHub 저장소 소유자 전용<p>연결 정보에는 개인 키가 포함됩니다. 아래 버튼으로 복사해 GitHub Actions 비밀값 IOS_PUSH에만 저장하세요. 채팅이나 코드에 붙여 넣지 마세요. 다음 수집 때 확인 알림을 보냅니다.</p><button id="copy">연결 정보 복사</button> <a id="secret" target="_blank" rel="noopener">비밀값 등록 ↗</a></article><nav id=tabs></nav><p id=status></p><div id=list></div>
-<footer>첫 화면의 제목에 ‘임상영양사’가 포함된 공고를 모읍니다. 7일 안에 접수가 끝날 수 있으니 원문을 확인하세요. <p id="hint"></p></footer></main>
+<footer>첫 화면의 제목에 ‘임상영양사’가 포함된 공고를 모읍니다. 시각이 없으면 마감일이 끝날 때까지 표시합니다. 접수 여부는 원문에서 확인하세요. <p id="hint"></p></footer></main>
 <script>
 const $=id=>document.getElementById(id)
 let mode=0,data
 function item(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function period(r){
+ const from=r.startDate?r.startDate.replaceAll('-','.')+(r.startTime?' '+r.startTime:'')+' ~ ':''
+ if(!r.deadline)return from+(r.open?'채용 시까지':'마감일 미확인')
+ const days=Date.parse(r.deadline)/86400000-Math.floor((Date.now()+32400000)/86400000)
+ return (from||'접수 마감 ')+r.deadline.replaceAll('-','.')+(r.endTime?' '+r.endTime:'')+' · '+(days===0?'오늘 마감':days>0?'D-'+days:'마감')
+}
 function draw(){
  if(!data)return
  const sites=data.sites,rows=sites.flatMap(s=>(s.rows||[]).filter(r=>!r.expiresAt||r.expiresAt>Date.now()).map(r=>({...r,name:s.name,url:r.url&&r.url!==s.url&&r.url!==s.source?r.url:null})))
@@ -24,7 +30,7 @@ function draw(){
  const stale=Date.now()-data.time>5400000
  const last=data.runs?.[0]
  if(last)item('p',(stale?'수집 지연 · ':'')+'목록 확인 '+last.read+'/'+sites.length+'곳 · 본문 조회 '+last.checked+'건 · 미확인 '+last.skipped+'건',l)
-if(mode===0)item('p','게시일부터 7일 표시 · 게시일 미상은 처음 발견한 때부터 7일',l)
+if(mode===0)item('p','접수 마감까지 표시 · 한국 시간 기준',l)
  if(mode===2){
  item('b','최근 수집 내역',l)
  for(const run of groups[2].slice(0,8))item('aside',stamp(run.time)+' · '+(run.event==='schedule'?'예약 실행':run.event==='push'?'배포 실행':'기타 실행')+' · 본문 '+run.checked+'건 · 임상영양사 '+run.matches+'건',l)
@@ -39,7 +45,7 @@ if(mode===0)item('p','게시일부터 7일 표시 · 게시일 미상은 처음 
  const a=item('a',r.title||r.name,line);a.href=r.url;a.target='_blank';a.rel='noopener noreferrer'
  line.style.cursor='pointer';line.onclick=e=>{if(!e.target.closest('a'))a.click()}
  }else item('b',r.title+' · 상세 링크 미확인',line)
- item('span',r.title?r.name+(r.deadline?' · '+r.deadline+' 마감':''):[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
+ item('span',r.title?r.name+' · '+period(r):[r.status||'대기 중',r.checked?'본문 조회 '+r.checked+'건':'',r.skipped?'본문 미확인 '+r.skipped+'건':''].filter(Boolean).join(' · '),line)
  }
  if(!l.querySelector('aside'))item('article',$('query').value?'검색 결과가 없습니다':stale?'수집이 지연돼 현재 공고 유무를 확인할 수 없어요.':'확인한 범위에서 모집 중인 임상영양사 공고가 없어요. 수집 기록에서 조회 내역을 확인하세요.',l)
 }

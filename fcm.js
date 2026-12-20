@@ -9,11 +9,11 @@ async function sendJobs(sites,seen,send,published){
   const key=r.url?.startsWith('https://')?'url:'+r.url:r.title.replace(/D-\d+|D-Day|\s/g,'')
   const id=createHash('sha256').update('fcm:'+name+key).digest('hex')
   if(seen.has(id))continue
-  const ttl=Math.min(86400000,r.expiresAt-Date.now())
+  const ttl=Math.min(86400000,(r.expiresAt??Infinity)-Date.now())
   if(!(ttl>0))continue
-  const data={kind:'clinical',name,title:r.title,url:r.url?.startsWith('https://')?r.url:'',expiresAt:String(r.expiresAt)}
+  const data={kind:'clinical',name,title:r.title,url:r.url?.startsWith('https://')?r.url:'',expiresAt:String(r.expiresAt??Number.MAX_SAFE_INTEGER)}
   if(published)data.published=String(published)
-  if(r.deadline)data.deadline=r.deadline
+  for(const field of ['deadline','startDate','startTime','endTime','open'])if(r[field])data[field]=String(r[field])
   try{
    await send({topic:'clinical-dietitian-v1',data,android:{priority:'high',ttl}})
    seen.add(id)

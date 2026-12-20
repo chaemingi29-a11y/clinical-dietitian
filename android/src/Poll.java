@@ -70,7 +70,7 @@ public class Poll extends JobService {
  static String identity(String name,String title,String url){
   return name+(url!=null&&url.startsWith("https://")?"url:"+url:title.replaceAll("D-[0-9]+|D-Day|\\s",""));
  }
- static synchronized boolean cachePush(Context c,String name,String title,String url,long end,long published,String deadline){
+ static synchronized boolean cachePush(Context c,String name,String title,String url,long end,long published,Map<String,String> data){
   try{
    JSONObject feed=read(c);
    if(feed.optLong("time")>=published)return false;
@@ -87,7 +87,8 @@ public class Poll extends JobService {
    }
    JSONObject row=new JSONObject().put("clinical",true).put("title",title).put("expiresAt",end);
    if(!url.isEmpty())row.put("url",url);
-   if(!deadline.isEmpty())row.put("deadline",deadline);
+   for(String field:new String[]{"deadline","startDate","startTime","endTime"})if(data.containsKey(field))row.put(field,data.get(field));
+   if("true".equals(data.get("open")))row.put("open",true);
    rows.put(row);
    feed.put("pendingTime",Math.max(published,feed.optLong("pendingTime")));
    prefs(c).edit().putString("feed",feed.toString()).apply();
