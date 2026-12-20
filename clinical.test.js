@@ -17,3 +17,4 @@ const detail={goto:async u=>{url=u;return {ok:()=>true}},url:()=>url,waitForTime
 const page={url:()=>base,context:()=>({newPage:async()=>detail})}
 clinicalOnly(page,[1,2,2].map(i=>({title:i===1?'신규직원 공개채용':'임상 영양사 채용',url:base+i}))).then(({rows,checked})=>{assert.equal(checked,1);assert.equal(rows.length,1);assert.equal(rows[0].url,base+2);console.log('PASS')})
 require('./week.test')
+require('./recheck.test')

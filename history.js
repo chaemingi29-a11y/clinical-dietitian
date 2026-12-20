@@ -52,7 +52,8 @@ function eligible(row,now=Date.now()){
 }
 function status(title,body=''){
  const closed=/(?:접수|채용|모집|지원)\s*(?:완료|종료|마감)(?:되었습니다|됐습니다|입니다|함|[.!]|$)|^\s*(?:\[마감\]|마감(?:\s|$))|(?:^|\s)마감\s*$/m
- if(closed.test(title)||/(?:접수|채용|모집)(?:이|가)?\s*(?:완료|종료|마감)(?:되었습니다|됐습니다|입니다)/.test(body))return {closed:true}
+ const normalized=body.replace(/(접수\s*마감)\s*\n\s*(?=\d)/g,'$1 ')
+ if(closed.test(title)||/(?:접수|채용|모집)(?:이|가)?\s*(?:종료|마감)(?:되었습니다|됐습니다|입니다)|채용(?:이)?\s*완료되었습니다|^[ \t]*[\[【]?(?:(?:접수|채용|모집|지원)[ \t]*(?:종료|마감)|채용[ \t]*완료|마감)[\]】]?[ \t]*$/m.test(normalized))return {closed:true}
  if(/접수\s*중|모집\s*중|진행\s*중|D-\d+/i.test(title))return {confirmedActive:true}
  return {}
 }

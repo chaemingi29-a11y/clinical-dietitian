@@ -34,17 +34,18 @@ async function readList(p,site){
  return {error:last}
 }
 
-async function scan(report){
+async function scan(report,previous=[]){
  const b=await chromium.launch({channel:process.platform==='win32'?'msedge':undefined,headless:true})
  try{
- const q=[...sites]
+ const q=[...sites],results=[]
+ const collect=s=>results.push(s)
  await Promise.all(Array.from({length:4},async()=>{
  while(q.length){
  const site=q.shift(),context=await b.newContext({locale:'ko-KR'}),p=await context.newPage()
  try{
  const {body,fallback,partial,error,cha}=await readList(p,site)
- if(error){report({...site,status:error});continue}
- if(site.name===require('./society').name){report(await require('./society').collect(p,site));continue}
+ if(error){collect({...site,status:error});continue}
+ if(site.name===require('./society').name){collect(await require('./society').collect(p,site));continue}
  if(require.main===module)console.log(site.name,body.replace(/\s+/g,' ').slice(0,170))
  const candidates=await p.evaluate(()=>{
  if(location.hostname.endsWith('.recruiter.co.kr')&&document.querySelector('li a[data-jobnoticesn]')){
@@ -105,15 +106,17 @@ async function scan(report){
  }
  site.listed=candidates.length
  if(!site.listed&&(cmc||cha||/www\.(bohun\.or\.kr|paik\.ac\.kr)/.test(site.url))){
- report({...site,status:'목록 확인 필요'});continue
+ collect({...site,status:'목록 확인 필요'});continue
  }
  const {rows,checked,skipped,samples}=await require('./clinical').clinicalOnly(p,candidates,site.url)
  if(fallback)console.log(site.name,'공식 게시판',checked,skipped)
- report({...site,rows,checked,skipped,samples,...(fallback?{source:p.url()}:{}),status:rows.length?'후보 발견':partial?'인크루트 공고만 조회':fallback||/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
- }catch(e){report({...site,status:e.name==='TimeoutError'?'조회 시간 초과':'조회 실패'});if(require.main===module)console.log(site.name,e.message.slice(0,80))}
+ collect({...site,rows,checked,skipped,samples,...(fallback?{source:p.url()}:{}),status:rows.length?'후보 발견':partial?'인크루트 공고만 조회':fallback||/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
+ }catch(e){collect({...site,status:e.name==='TimeoutError'?'조회 시간 초과':'조회 실패'});if(require.main===module)console.log(site.name,e.message.slice(0,80))}
  finally{await context.close()}
  }
  }))
+ await require('./recheck').refresh(b,results,previous)
+ for(const result of results)report(result)
  }finally{await b.close()}
 }
 module.exports={sites,scan}

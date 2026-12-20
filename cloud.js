@@ -31,7 +31,7 @@ async function main(){
  s.lastAttempt=Date.now()
  console.log(s.name,s.status,'listed',s.listed??'-','checked',s.checked??'-','skipped',s.skipped??'-')
  current[current.findIndex(x=>x.url===s.url)]=s
- })
+ },previous.sites)
  const time=Date.now()
  const periods=require('./week').merge(current,previous,time)
  require('./society').dedup(current)

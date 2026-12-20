@@ -12,7 +12,7 @@ async function run(){
  busy=true
  try{
  const current=sites.map(s=>({...s,status:'조회 실패'}))
- await scan(s=>{current[current.findIndex(x=>x.url===s.url)]={...s,time:Date.now()}})
+ await scan(s=>{current[current.findIndex(x=>x.url===s.url)]={...s,time:Date.now()}},state.sites)
  Object.assign(state,require('./week').merge(current,state))
  require('./society').dedup(current)
  state.sites=current
