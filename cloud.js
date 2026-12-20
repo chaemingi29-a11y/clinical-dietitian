@@ -35,6 +35,16 @@ async function main(){
  const time=Date.now()
  const periods=require('./week').merge(current,previous,time)
  require('./society').dedup(current)
+ const title='[테스트 · 실제 모집 아님] 임상영양사 접수기간 확인 · 1.14'
+ const target=current.find(s=>s.name==='경희의료원')
+ const prior=previous.sites?.find(s=>s.name===target?.name)?.rows?.find(r=>r.title===title)
+ const start=Date.parse('2026-12-20T23:40:00+09:00')
+ if(target&&prior&&prior.expiresAt>time)(target.rows??=[]).push(prior)
+ else if(target&&!prior&&process.env.GITHUB_EVENT_NAME==='workflow_dispatch'&&time>=start&&time<start+480000){
+  const fmt=t=>new Date(t+32400000).toISOString().slice(11,16)
+  const dates=require('./history').schedule(title,'접수기간 2026.12.20 '+fmt(time)+' ~ 2026.12.20 '+fmt(time+600000))
+  if(dates.expiresAt>time)(target.rows??=[]).push({title,clinical:true,...dates})
+ }
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
