@@ -1,4 +1,4 @@
-function candidate(title){
+﻿function candidate(title){
  const s=title.replace(/\s/g,'')
  if(/글로벌네비게이션|채용절차\/FAQ|병원소개.*인사제도.*(?:자주묻는질문|채용프로세스)/.test(s))return false
  if(/접수종료|접수마감(?![:：0-9])|채용마감(?![:：0-9])|마감완료|합격자|결과발표|D\+\d|^마감/.test(s)||/(^|\s)마감(?!\s*[:：0-9])(\s|$)/.test(title))return false
@@ -36,29 +36,27 @@ async function clinicalOnly(page,rows,board){
  const result=[],seen=new Set(),samples=[]
  let checked=0,skipped=0
  for(const raw of rows){
- const row={title:raw.title,url:detailURL(raw.url,page.url(),board)}
- if(!candidate(row.title))continue
- const direct=matches(row.title)
- if(direct&&(!row.url||new URL(row.url).origin!==new URL(page.url()).origin)){
+ const row={title:raw.label||raw.title,url:detailURL(raw.url,page.url(),board)}
+ if(!require('./week').titleMatch(row.title))continue
+ if(!row.url||new URL(row.url).origin!==new URL(page.url()).origin){
  result.push({...row,clinical:true});if(!row.url)skipped++;continue
  }
- if(!row.url||new URL(row.url).origin!==new URL(page.url()).origin||row.url===page.url()){skipped++;continue}
- if(seen.has(row.url)&&!direct)continue
+ if(seen.has(row.url))continue
  seen.add(row.url)
  const detail=await page.context().newPage()
  try{
  const response=await detail.goto(row.url,{waitUntil:'domcontentloaded',timeout:12000})
  await detail.waitForTimeout(1200)
- row.url=detailURL(detail.url(),page.url(),board)
- if(!response?.ok()||!row.url){row.url=null;skipped++;continue}
+ if(!response?.ok()||!detailURL(detail.url(),page.url(),board)){skipped++;continue}
  const body=await detail.locator('body').innerText({timeout:3000})
  if(!body.trim()){skipped++;continue}
- Object.assign(row,require('./history').schedule(row.title,body))
- if(/접수\s*(종료|마감되었습니다)|채용\s*완료|모집\s*종료/.test(body))row.closed=true
+ const {deadline}=require('./history').schedule(raw.title,body)
+ const registration=body.match(/(?:등록일|게시일|작성일)\s*[:：]?\s*(20\d\d)[.\/-](\d{1,2})[.\/-](\d{1,2})/)
+ row.posted=registration?[registration[1],registration[2].padStart(2,'0'),registration[3].padStart(2,'0')].join('-'):raw.posted
+ row.deadline=deadline
  checked++
  if(samples.length<2)samples.push({title:row.title,url:row.url})
- if(!direct&&matches(body,true)&&!row.closed)result.push({...row,title:'[본문 확인 · 임상영양사] '+row.title,clinical:true})
- }catch{skipped++}finally{if(direct)result.push({...row,clinical:true});await detail.close()}
+ }catch{skipped++}finally{result.push({...row,clinical:true});await detail.close()}
  }
  return {rows:result,checked,skipped,samples}
 }

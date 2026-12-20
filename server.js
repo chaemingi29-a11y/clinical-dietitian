@@ -1,4 +1,4 @@
-const {scan,sites}=require('./scan'),fs=require('fs')
+﻿const {scan,sites}=require('./scan'),fs=require('fs')
 let state=fs.existsSync('results.json')?JSON.parse(fs.readFileSync('results.json')):{sites}
 let busy=false
 const {eligible}=require('./history')
@@ -11,12 +11,11 @@ async function run(){
  if(busy)return
  busy=true
  try{
- await scan(s=>{
- if(s.rows)s.rows=s.rows.filter(active)
- if(s.status==='후보 발견'&&!s.rows.length)s.status='첫 화면 조회'
- state.sites[sites.indexOf(sites.find(x=>x.url===s.url))]={...s,time:Date.now()}
- })
- require('./society').dedup(state.sites)
+ const current=sites.map(s=>({...s,status:'조회 실패'}))
+ await scan(s=>{current[current.findIndex(x=>x.url===s.url)]={...s,time:Date.now()}})
+ state.listingStarts=require('./week').merge(current,state)
+ require('./society').dedup(current)
+ state.sites=current
  state.time=Date.now()
  delete state.error
  fs.writeFileSync('results.json',JSON.stringify(state,null,2))

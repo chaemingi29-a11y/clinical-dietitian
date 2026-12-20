@@ -4,7 +4,7 @@ const compact=t=>t.replace(/\s/g,'')
 function classify(title,body,posted,now=Date.now()){
  const t=compact(title),b=body.replace(/[ \t\u00a0]/g,'')
  if(/수련영양사|연수영양사|수련생|교육생|모집종료|채용완료|접수종료|마감되었습니다/.test(t+b))return 'exclude'
- if(!matches(t)&&!matches(b,true))return 'exclude'
+ if(!require('./week').titleMatch(t))return 'exclude'
  const dates=require('./history').schedule(title,body,posted,now)
  if(dates.open)return 'open'
  return dates.expiresAt?(now>=dates.expiresAt?'closed':'active'):'unknown'
@@ -22,8 +22,11 @@ async function collect(page,site){
   const link=new URL(item.url),id=link.searchParams.get('num')
   if(link.origin!==new URL(site.url).origin||!id||seen.has(id)||!item.title)continue
   seen.add(id)
-  if(!item.posted){skipped++;continue}
   dated++
+  if(!require('./week').titleMatch(item.title))continue
+  const url='https://p.korscn.or.kr/main/sub.html?Mode=view&boardID=www15&num='+id+'&page=1'
+  const row={title:item.title,url,clinical:true,posted:item.posted}
+  rows.push(row)
   if(Date.now()-Date.parse(item.posted+'T00:00:00+09:00')>45*86400000||/수련영양사|연수영양사/.test(item.title))continue
   try{
    const r=await page.goto(item.url,{waitUntil:'domcontentloaded',timeout:15000})
@@ -32,12 +35,12 @@ async function collect(page,site){
    const body=(await page.locator('body').innerText()).split('등록일').slice(1).join('등록일').split('\n').slice(1).join('\n')
    const state=classify(item.title,body,item.posted)
    checked++
-   const url='https://p.korscn.or.kr/main/sub.html?Mode=view&boardID=www15&num='+id+'&page=1'
    samples.push({title:({closed:'[접수 종료] ',open:'[채용 시까지] ',unknown:'[기간 미확인] ',exclude:'[직종 제외] ',active:'[모집] '})[state]+item.title,url})
    if(state==='closed'||state==='exclude')continue
    const links=[...body.matchAll(/https:\/\/[^\s<>"']+/g)].map(m=>m[0]).concat(await page.locator('a[href^="https://"]').evaluateAll(as=>as.map(a=>a.href)))
    const source=links.find(x=>/recruit|jobnotice|\/job\/|\/career\/jobs/.test(x)&&!x.includes('korscn.or.kr'))
-   rows.push({title:(state==='open'?'[채용 시까지 · 접수 여부 확인] ':'')+item.title,url,clinical:true,source,...require('./history').schedule(item.title,body,item.posted)})
+   row.source=source
+   row.deadline=require('./history').schedule(item.title,body,item.posted).deadline
   }catch{skipped++}
  }
  return {...site,listed:dated,checked,skipped,samples,rows,status:rows.length?'후보 발견':!dated||(!checked&&skipped)?'목록 확인 필요':'첫 화면 조회'}

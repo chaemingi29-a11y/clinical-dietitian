@@ -48,35 +48,35 @@ async function scan(report){
  if(require.main===module)console.log(site.name,body.replace(/\s+/g,' ').slice(0,170))
  const candidates=await p.evaluate(()=>{
  if(location.hostname.endsWith('.recruiter.co.kr')&&document.querySelector('li a[data-jobnoticesn]')){
- return [...document.querySelectorAll('li a[data-jobnoticesn]')].map(a=>({title:a.closest('li').innerText.replace(/\s+/g,' ').trim(),url:a.href}))
+ return [...document.querySelectorAll('li a[data-jobnoticesn]')].map(a=>({label:a.innerText.trim(),title:a.closest('li').innerText.replace(/\s+/g,' ').trim(),url:a.href}))
  }
  if(location.hostname==='www.paik.ac.kr')return [...document.querySelectorAll('tr a[href^="javascript:view("]')].map(a=>{
  const id=a.getAttribute('href').match(/view\('(\d+)'\)/)?.[1]
- return {title:a.closest('tr').innerText.replace(/\s+/g,' ').trim(),url:id?new URL('view.do?menuNo=2400004&jobId='+id,location.href).href:null}
+ return {label:a.innerText.trim(),title:a.closest('tr').innerText.replace(/\s+/g,' ').trim(),url:id?new URL('view.do?menuNo=2400004&jobId='+id,location.href).href:null}
  })
  if(location.hostname==='www.cmc.or.kr')return [...document.querySelectorAll('a strong.reduce')].map(el=>({title:el.closest('a').innerText.replace(/\s+/g,' ').trim(),label:el.innerText.trim()}))
  if(location.hostname==='www.bohun.or.kr')return [...document.querySelectorAll('a.nttInfoBtn[data-id]')].filter(a=>/^\d+$/.test(a.dataset.id)).map(a=>({
- title:a.closest('tr').innerText.replace(/\s+/g,' ').trim(),
+ label:a.innerText.trim(),title:a.closest('tr').innerText.replace(/\s+/g,' ').trim(),
  url:new URL('selectNttInfo.do?mi=32253&bbsId=1158&bbsSysId=seoul&nttSn='+a.dataset.id,location.href).href
  }))
  if(location.hostname==='recruit.chamc.co.kr')return [...document.querySelectorAll('tbody tr[data-ng-repeat*="recruitAnnouncementList"]')].map(tr=>({title:tr.innerText.replace(/\s+/g,' ').trim(),label:tr.cells[1].innerText.trim()}))
  if(location.hostname==='recruit.snuh.org'&&location.pathname.endsWith('/list.do'))return [...document.querySelectorAll('tr a[href*="viewPage"]')].map(a=>{
  const m=a.href.match(/viewPage\('(\d+)','(\w+)'/)
- return {title:a.closest('tr').innerText.replace(/\s+/g,' '),url:m?new URL('view.do?notice_type='+m[2]+'&recruit_id='+m[1],location.href).href:null}
+ return {label:a.innerText.trim(),title:a.closest('tr').innerText.replace(/\s+/g,' '),url:m?new URL('view.do?notice_type='+m[2]+'&recruit_id='+m[1],location.href).href:null}
  })
  if(location.pathname.startsWith('/snuh/job/')&&location.hostname==='recruit.incruit.com'){
- return Array.from(document.querySelectorAll('li a[href]')).filter(a=>/^\/snuh\/job\/\d+/.test(a.pathname)).map(a=>({url:a.href,title:a.closest('li').innerText.replace(/\s+/g,' ').trim()}))
+ return Array.from(document.querySelectorAll('li a[href]')).filter(a=>/^\/snuh\/job\/\d+/.test(a.pathname)).map(a=>({label:a.innerText.trim(),url:a.href,title:a.closest('li').innerText.replace(/\s+/g,' ').trim()}))
  }
  const out=new Map()
  for(const el of document.querySelectorAll('tr,li,a,article,div,span,p,td,h3,h4')){
  let t=el.innerText?.trim()
- if(!t||t.length>350||!/영양|채용|모집|공채/.test(t)||!el.offsetWidth)continue
+ if(!t||t.length>350||!/영양|채용|모집|공채/.test(t.replace(/\s/g,''))||!el.offsetWidth)continue
  let row=el.closest('tr,article,li')||el.closest('a')||el.parentElement
  if(row.innerText.length>350)row=el
  const title=row.innerText.replace(/\s+/g,' ').trim()
- if(!/영양|채용|모집|공채/.test(title))continue
+ if(!/영양|채용|모집|공채/.test(title.replace(/\s/g,'')))continue
  const links=[el.closest('a'),...row.querySelectorAll('a')].filter(Boolean)
- let url=out.get(title)?.url
+ let url
  for(const a of links.sort((x,y)=>y.innerText.trim().length-x.innerText.trim().length)){
  const amc=a.getAttribute('onclick')?.match(/fnDetail\(['"](\d+)['"],\s*['"](\d+)['"]/)
  if(location.hostname==='recruit.amc.seoul.kr'&&amc){
@@ -85,13 +85,14 @@ async function scan(report){
  if(a.protocol==='https:'&&a.href.split('#')[0]!==location.href.split('#')[0]&&a.innerText.trim()&&!/^(지원하기|입사지원|목록|바로지원)$/.test(a.innerText.trim())){url=a.href;break}
  if(a.href.includes('#/')&&a.href!==location.href){url=a.href;break}
  }
- out.set(title,{title,url:url||null})
+ const label=links.find(a=>a.href===url)?.innerText.trim()
+ out.set(url||title,{title,label:label||title,url:url||null})
  }
- return [...out.values()].filter(x=>![...out.keys()].some(y=>y!==x.title&&y.includes(x.title)))
+ return [...out.values()].filter(x=>x.url||![...out.values()].some(y=>y!==x&&y.title.includes(x.title)))
  })
  const cmc=site.url.includes('www.cmc.or.kr')
  if(cha||cmc)for(const [i,item] of candidates.entries()){
- if(!require('./clinical').candidate(item.title))continue
+ if(!require('./week').titleMatch(item.label))continue
  const tab=await context.newPage()
  try{
  await tab.goto(site.url,{waitUntil:'domcontentloaded',timeout:16000})
@@ -106,7 +107,7 @@ async function scan(report){
  if(!site.listed&&(cmc||cha||/www\.(bohun\.or\.kr|paik\.ac\.kr)/.test(site.url))){
  report({...site,status:'목록 확인 필요'});continue
  }
- const {rows,checked,skipped,samples}=await require('./clinical').clinicalOnly(p,candidates.filter(r=>!/(^|\s)마감(?!\s*[:：0-9])(\s|$)/.test(r.title)),site.url)
+ const {rows,checked,skipped,samples}=await require('./clinical').clinicalOnly(p,candidates,site.url)
  if(fallback)console.log(site.name,'공식 게시판',checked,skipped)
  report({...site,rows,checked,skipped,samples,...(fallback?{source:p.url()}:{}),status:rows.length?'후보 발견':partial?'인크루트 공고만 조회':fallback||/D-\d+\s*\[|모집|접수중|접수기간|채용 중인 공고가 없|채용공고\s*목록\s*접수마감|채용공고\s*D-\d+/.test(body)?'첫 화면 조회':'목록 확인 필요'})
  }catch(e){report({...site,status:e.name==='TimeoutError'?'조회 시간 초과':'조회 실패'});if(require.main===module)console.log(site.name,e.message.slice(0,80))}
