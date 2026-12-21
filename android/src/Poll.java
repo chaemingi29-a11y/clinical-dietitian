@@ -50,8 +50,11 @@ public class Poll extends JobService {
   if("https".equals(u.getScheme())&&u.getHost()!=null)return new Intent(Intent.ACTION_VIEW,u);
   return new Intent(c,Main.class);
  }
- static void notifyUser(Context c,String key,String name,String title,String url){
-  PendingIntent pi=PendingIntent.getActivity(c,key.hashCode(),open(c,url),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+ static final String SHOW_LIST="kr.jobnote.dietitian.SHOW_LIST";
+ static void notifyUser(Context c,String key,String name,String title){
+  Intent list=new Intent(c,Main.class).setAction(SHOW_LIST)
+    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+  PendingIntent pi=PendingIntent.getActivity(c,key.hashCode(),list,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification n=new Notification.Builder(c,channel(c)).setSmallIcon(R.drawable.notice).setColor(0xff137360)
    .setContentTitle(name).setContentText(title).setStyle(new Notification.BigTextStyle().bigText(title))
    .setAutoCancel(true).setContentIntent(pi).build();
@@ -63,7 +66,7 @@ public class Poll extends JobService {
   Set<String> seen=new HashSet<>(p.getStringSet("seen",Collections.emptySet()));
   String id=identity(name,title,url);
   if(!seen.add(id))return false;
-  notifyUser(c,id,name,title,url);
+  notifyUser(c,id,name,title);
   p.edit().putStringSet("seen",seen).putLong("postedAt",System.currentTimeMillis()).putString("postedVia",source).apply();
   return true;
  }

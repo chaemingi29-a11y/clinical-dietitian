@@ -59,13 +59,23 @@ public class Main extends Activity {
   history=action(tabs,"수집 기록",v->{all=false;logs=true;draw();});stretch(history);
   for(TextView t:new TextView[]{posts,hospitals,history})pad(t,2,8);
   status=text(shell,"",13,muted,false);pad(status,2,12);
-  ScrollView scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   list=box(null,false);scroll.addView(list,-1,-2);
   query.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence x,int a,int b,int c){}
    public void onTextChanged(CharSequence x,int a,int b,int c){draw();}
    public void afterTextChanged(android.text.Editable x){}
   });
+ }
+ ScrollView scroll;
+ @Override protected void onNewIntent(Intent intent){
+  super.onNewIntent(intent);
+  if(!Poll.SHOW_LIST.equals(intent.getAction()))return;
+  setIntent(intent);
+  all=false;logs=false;
+  query.setText("");query.clearFocus();
+  draw();
+  scroll.post(()->scroll.scrollTo(0,0));
  }
  final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
  final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
@@ -162,7 +172,7 @@ public class Main extends Activity {
     .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.channel(this))));
   action(list,"이 휴대폰에서만 알림 테스트",v->{
    if(!Poll.enabled(this)){toast("먼저 앱과 휴대폰에서 알림을 켜 주세요.");return;}
-   Poll.notifyUser(this,"local-preview-"+Poll.channel(this),"채용노트 · 알림 테스트","실제 모집 공고가 아닙니다. 소리와 진동을 확인해 주세요.","");
+   Poll.notifyUser(this,"local-preview-"+Poll.channel(this),"채용노트 · 알림 테스트","누르면 임상영양사 공고 목록이 열립니다. 실제 모집 공고가 아닙니다.");
   });
   String error=diag.getString("pushError","");
   String sub=diag.getBoolean("pushReady",false)?"FCM 구독 완료":error.isEmpty()?"FCM 구독 대기":error;
@@ -212,7 +222,21 @@ public class Main extends Activity {
     JSONObject r=rows.optJSONObject(j);if(!r.optBoolean("clinical")||r.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis())continue;count++;
     String t=r.optString("title");
     String link=Poll.detail(site,r);
-    if(!all&&!logs&&(name+t).contains(q))card(t,name+(link==null?" · 상세 링크 미확인":" · 공고 상세 보기 ↗")+"\n"+period(r),link);
+    if(!all&&!logs&&(name+t).contains(q)){
+     LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
+     text(row,name,14,green,true);gap(row,5);text(row,t,16,ink,true);
+     gap(row,7);text(row,period(r),14,muted,false);gap(row,12);
+     if(link==null)text(row,"상세 링크 미확인",13,muted,false);
+     else{
+      TextView button=action(row,"공고 확인  ↗",v->{
+       try{startActivity(Poll.open(this,link));}catch(Exception e){toast("브라우저를 열 수 없어요.");}
+      });
+      button.setTextColor(white);bg(button,green,12);
+      button.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
+      button.setContentDescription(name+" "+t+" 공고 확인");
+     }
+     gap(list,10);
+    }
    }
   }
   posts.setText("임상영양사 "+count);hospitals.setText("기관  "+sites.length());

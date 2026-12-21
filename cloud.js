@@ -35,11 +35,6 @@ async function main(){
  const time=Date.now()
  const periods=require('./week').merge(current,previous,time)
  require('./society').dedup(current)
- const demo={"title":"[테스트 · 실제 모집 아님] 임상영양사 상세 링크 확인 · 12월 21일","url":"https://recruit.incruit.com/khmc/job/2612030002#test-1221","clinical":true,"startDate":"2026-12-21","startTime":"00:00","deadline":"2026-12-21","endTime":"00:30","expiresAt":1797780600000}
- if(time>=demo.expiresAt-1800000&&time<demo.expiresAt){
-  const target=current.find(s=>s.name==='경희의료원')
-  if(target&&!target.rows?.some(r=>r.url===demo.url))(target.rows??=[]).push(demo)
- }
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
