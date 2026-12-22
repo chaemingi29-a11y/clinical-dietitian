@@ -33,23 +33,25 @@ async function main(){
  current[current.findIndex(x=>x.url===s.url)]=s
  },previous.sites)
  const time=Date.now()
+ const board='trial-20261222.md'
+ if(time>=Date.parse('2026-12-22T23:00:00+09:00')&&time<Date.parse('2026-12-22T23:40:00+09:00')&&fs.existsSync(board)){
+  const url='https://raw.githubusercontent.com/chaemingi29-a11y/clinical-dietitian/main/'+board
+  const {candidate,clinicalOnly}=require('./clinical')
+  const entries=[]
+  for(const [i,line] of fs.readFileSync(board,'utf8').split(/\r?\n/).entries()){
+   if(!line.startsWith('- '))continue
+   const [label,period]=line.slice(2).split(' | ')
+   const title=label+' '+period
+   const dates=require('./history').schedule(title,'')
+   const start=Date.parse(dates.startDate+'T'+dates.startTime+':00+09:00')
+   if(candidate(label)&&start<=time&&time<dates.expiresAt)
+    entries.push({label,title,url:'https://github.com/chaemingi29-a11y/clinical-dietitian/blob/main/'+board+'?plain=1&line='+(i+1)+'#L'+(i+1)})
+  }
+  const result=await clinicalOnly({url:()=>url},entries,url)
+  current.push({name:'채용노트 테스트',url,listed:entries.length,status:'테스트',...result})
+ }
  const periods=require('./week').merge(current,previous,time)
  require('./society').dedup(current)
- const url='https://recruit.incruit.com/khmc/job/2612030002#test-116-1222'
- const target=current.find(s=>s.name==='경희의료원')
- const prior=previous.sites?.find(s=>s.name==='경희의료원')?.rows?.find(r=>r.url===url)
- const start=Date.parse('2026-12-22T22:30:00+09:00')
- if(target&&prior&&prior.expiresAt>time)(target.rows??=[]).push(prior)
- else if(target&&!prior&&process.env.GITHUB_EVENT_NAME==='workflow_dispatch'&&time>=start&&time<start+600000){
-  const fmt=t=>new Date(t+32400000).toISOString().slice(11,16)
-  const title='[테스트 · 실제 모집 아님] 임상영양사 공고 확인 · 1.16'
-  const dates=require('./history').schedule(title,'접수기간 2026.12.22 '+fmt(time)+' ~ 2026.12.22 '+fmt(time+1800000))
-  if(dates.expiresAt>time)(target.rows??=[]).push({title,clinical:true,url,...dates})
- }
- const second={"title":"[테스트 · 실제 모집 아님] 임상영양사 공고 2 · 23시 마감","clinical":true,"url":"https://recruit.incruit.com/khmc/job/2612030002#test-116-overlap","startDate":"2026-12-22","startTime":"22:38","deadline":"2026-12-22","endTime":"23:00","expiresAt":1797948000000}
- if(target&&time>=Date.parse('2026-12-22T22:38:00+09:00')&&time<second.expiresAt)(target.rows??=[]).push(second)
- const third={"title":"[테스트 · 실제 모집 아님] 임상영양사 공고 3 · 23:06 종료","clinical":true,"url":"https://recruit.incruit.com/khmc/job/2612030002#test-116-third","startDate":"2026-12-22","startTime":"22:46","deadline":"2026-12-22","endTime":"23:06","expiresAt":1797948360000}
- if(target&&time>=Date.parse('2026-12-22T22:46:00+09:00')&&time<third.expiresAt)(target.rows??=[]).push(third)
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
