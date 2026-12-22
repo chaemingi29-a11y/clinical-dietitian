@@ -46,6 +46,8 @@ async function main(){
   const dates=require('./history').schedule(title,'접수기간 2026.12.22 '+fmt(time)+' ~ 2026.12.22 '+fmt(time+1800000))
   if(dates.expiresAt>time)(target.rows??=[]).push({title,clinical:true,url,...dates})
  }
+ const second={"title":"[테스트 · 실제 모집 아님] 임상영양사 공고 2 · 23시 마감","clinical":true,"url":"https://recruit.incruit.com/khmc/job/2612030002#test-116-overlap","startDate":"2026-12-22","startTime":"22:38","deadline":"2026-12-22","endTime":"23:00","expiresAt":1797948000000}
+ if(target&&time>=Date.parse('2026-12-22T22:38:00+09:00')&&time<second.expiresAt)(target.rows??=[]).push(second)
  const runs=[...(previous.runs||[])]
  if(!runs.length&&previous.time)runs.push(summary(previous.sites,previous.time,'previous'))
  runs.unshift(summary(current,time,process.env.GITHUB_EVENT_NAME||'local'))
