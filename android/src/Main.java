@@ -75,7 +75,11 @@ public class Main extends Activity {
   draw();
   scroll.post(()->scroll.scrollTo(0,0));
  }
- final Runnable expiryCheck=new Runnable(){public void run(){draw();list.postDelayed(this,60000);}};
+ final Runnable expiryCheck=new Runnable(){public void run(){
+  draw();
+  if(!loading)load();
+  list.postDelayed(this,60000);
+ }};
  final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
   if("feed".equals(key)||"pushReady".equals(key)||"pushError".equals(key)||"pushStatus".equals(key)||"postedAt".equals(key)||"pushAt".equals(key)||"backupAt".equals(key))draw();
  };
@@ -225,7 +229,7 @@ public class Main extends Activity {
    boolean selected=tab==(logs?history:all?hospitals:posts);bg(tab,selected?green:white,12);tab.setTextColor(selected?white:green);
   }
   query.setVisibility(logs?View.GONE:View.VISIBLE);
-  long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>1500000;
+  long t=Math.max(feed.optLong("time"),feed.optLong("pendingTime"));boolean stale=t>0&&System.currentTimeMillis()-t>1500000;
   String stamp=stamp(t);
   heading.setText(logs?"알림 설정":all?"기관별 현황":"임상영양사 채용공고");
   if(!logs)query.setHint(all?"기관 검색":"병원명 또는 공고 검색");

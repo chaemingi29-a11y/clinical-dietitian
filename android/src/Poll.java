@@ -104,7 +104,8 @@ public class Poll extends JobService {
 
  static void sync(Context c)throws Exception{sync(c,false);}
  static void sync(Context c,boolean background)throws Exception{
-  HttpURLConnection conn=(HttpURLConnection)new URL(FEED+"?t="+System.currentTimeMillis()/60000).openConnection();
+  HttpURLConnection conn=(HttpURLConnection)new URL(FEED+"?t="+System.currentTimeMillis()).openConnection();
+  conn.setRequestProperty("Cache-Control","no-cache");
   conn.setConnectTimeout(12000);conn.setReadTimeout(15000);conn.setUseCaches(false);
   StringBuilder buf=new StringBuilder();
   try(BufferedReader in=new BufferedReader(new InputStreamReader(conn.getInputStream(),"UTF-8"))){
