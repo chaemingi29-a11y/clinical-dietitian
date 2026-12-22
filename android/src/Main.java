@@ -13,8 +13,8 @@ import org.json.*;
 
 public class Main extends Activity {
  final int ink=0xff153e36,green=0xff0b6c55,muted=0xff516c65,white=Color.WHITE,mint=0xffaff0ce;
- LinearLayout shell,list; TextView status,bell,refresh,posts,hospitals,headline; EditText query;
- boolean all,loading,failed,logs;
+ LinearLayout shell,list; TextView status,bell,refresh,posts,hospitals,heading; EditText query;
+ boolean all,loading,failed,logs,details;
  TextView history;
  int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
  LinearLayout box(LinearLayout parent,boolean horizontal){
@@ -49,14 +49,12 @@ public class Main extends Activity {
   bell=action(top,"알림 켜기",v->toggle());gap(top,6);refresh=action(top,"새로고침",v->load());
   gap(shell,14);
   LinearLayout hero=box(shell,false);bg(hero,ink,20);pad(hero,20,20);
-  text(hero,"병원 채용 모니터링   ·   10분 간격",13,mint,false);gap(hero,4);
-  text(hero,"임상영양사 채용공고",25,white,true);gap(hero,5);
-  headline=text(hero,"공고를 불러오고 있어요",14,white,false);gap(hero,15);
+  heading=text(hero,"임상영양사 채용공고",24,white,true);gap(hero,12);
   query=new EditText(this);query.setSingleLine();query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);query.setHint("병원명 또는 공고 검색");query.setTextSize(16);query.setTextColor(ink);query.setHintTextColor(muted);bg(query,white,11);pad(query,14,11);hero.addView(query,-1,-2);
   gap(shell,16);
   LinearLayout tabs=box(shell,true);posts=action(tabs,"공고",v->{all=false;logs=false;draw();});stretch(posts);gap(tabs,5);
   hospitals=action(tabs,"기관별",v->{all=true;logs=false;draw();});stretch(hospitals);gap(tabs,5);
-  history=action(tabs,"수집 기록",v->{all=false;logs=true;draw();});stretch(history);
+  history=action(tabs,"설정",v->{all=false;logs=true;draw();});stretch(history);
   for(TextView t:new TextView[]{posts,hospitals,history})pad(t,2,8);
   status=text(shell,"",13,muted,false);pad(status,2,12);
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -104,7 +102,7 @@ public class Main extends Activity {
  void enable(){
   if(!Poll.configure(this,true)){toast("알림 예약에 실패했어요.");return;}
   if(!Poll.enabled(this)){settings();return;}
-  toast("알림을 켰어요. 수집 기록에서 구독 상태를 확인하세요.");draw();load();
+  toast("알림을 켰어요.");draw();load();
  }
  String period(JSONObject r){
   String start=r.optString("startDate"),end=r.optString("deadline");
@@ -121,7 +119,7 @@ public class Main extends Activity {
  }
  void card(String title,String sub,String url){
   LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
-  text(row,title,16,ink,true);gap(row,5);text(row,sub,13,muted,false);
+  text(row,title,16,ink,true);if(!sub.isEmpty()){gap(row,5);text(row,sub,13,muted,false);}
   if(url!=null)row.setOnClickListener(v->{try{startActivity(Poll.open(this,url));}catch(Exception e){toast("브라우저를 열 수 없어요.");}});
   gap(list,9);
  }
@@ -145,7 +143,7 @@ public class Main extends Activity {
   String sound=ch==null||ch.getImportance()==0?"차단":ch.getImportance()<NotificationManager.IMPORTANCE_DEFAULT||ch.getSound()==null?"무음":"알림음 설정됨";
   pad(text(list,"알림 모드 · "+(alert?"소리·진동·팝업":"기본")+"\n채널 · "+sound+" · 진동 "+(ch!=null&&ch.shouldVibrate()?"켜짐":"꺼짐")+
     "\n휴대폰 · "+state+" · 알림 음량 "+vol+"/"+audio.getStreamMaxVolume(android.media.AudioManager.STREAM_NOTIFICATION),15,ink,true),4,10);
-  action(list,alert?"기본 알림으로 돌아가기":"소리·진동·팝업 모드 켜기",v->{
+  action(list,alert?"기본 알림으로 전환":"소리·진동·팝업 켜기",v->{
    if(!alert){
     NotificationChannel high=new NotificationChannel(Poll.ALERT,"임상영양사 공고 · 소리와 팝업",NotificationManager.IMPORTANCE_HIGH);
     high.setSound(Settings.System.DEFAULT_NOTIFICATION_URI,new android.media.AudioAttributes.Builder()
@@ -157,38 +155,29 @@ public class Main extends Activity {
    diag.edit().putBoolean("alertMode",!alert).apply();
    if(Poll.enabled(this))Poll.backup(this);
    JobPush.reconcile(this);draw();
-   toast(Poll.enabled(this)?"모드를 변경했어요. 기기 테스트로 확인해 주세요.":"앱과 휴대폰 설정에서 알림을 확인해 주세요.");
+   toast(Poll.enabled(this)?"알림 모드를 변경했어요.":"앱과 휴대폰 설정에서 알림을 확인해 주세요.");
   });
+  action(list,"알림음 및 팝업 설정",v->startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.channel(this))));
+  action(list,"알림 미리 듣기",v->{
+   if(!Poll.enabled(this)){toast("먼저 앱과 휴대폰에서 알림을 켜 주세요.");return;}
+   Poll.notifyUser(this,"local-preview-"+Poll.channel(this),"채용노트 · 알림 테스트","소리와 진동을 확인하세요.");
+  });
+  action(list,details?"기록 접기  ▴":"알림 및 수집 기록  ▾",v->{details=!details;draw();});
+  if(!details)return;
   pad(text(list,"이 기기 알림 기록 · 한국 시간\n마지막 푸시 발송  "+receipt(diag.getLong("sentAt",0))+
     "\n푸시 수신  "+receipt(diag.getLong("pushAt",0))+"  "+diag.getString("pushStatus","")+
     "\n최근 알림 요청  "+receipt(diag.getLong("postedAt",0))+"  "+diag.getString("postedVia",""),14,ink,false),4,10);
-  action(list,"푸시 구독 다시 연결",v->{
+  action(list,"알림 다시 연결",v->{
    if(!Poll.enabled(this)){toast("먼저 알림을 켜 주세요.");return;}
    diag.edit().putBoolean("pushReady",false).apply();
    JobPush.reconcile(this);
-   toast("수집 기록에서 FCM 구독 상태를 확인해 주세요.");
-  });
-  action(list,"현재 모드의 알림음과 팝업 설정",v->startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Poll.channel(this))));
-  action(list,"이 휴대폰에서만 알림 테스트",v->{
-   if(!Poll.enabled(this)){toast("먼저 앱과 휴대폰에서 알림을 켜 주세요.");return;}
-   Poll.notifyUser(this,"local-preview-"+Poll.channel(this),"채용노트 · 알림 테스트","누르면 임상영양사 공고 목록이 열립니다. 실제 모집 공고가 아닙니다.");
+   toast("알림을 다시 연결합니다.");
   });
   String error=diag.getString("pushError","");
-  String sub=diag.getBoolean("pushReady",false)?"FCM 구독 완료":error.isEmpty()?"FCM 구독 대기":error;
+  String sub=diag.getBoolean("pushReady",false)?"알림 연결됨":error.isEmpty()?"알림 연결 중":error;
   pad(text(list,!Poll.enabled(this)?"알림 꺼짐":sub+"\n"+(diag.getBoolean("backupReady",false)?"보조 조회 · 15분 주기 요청":"보조 조회 예약 실패")+
     "\n최근 보조 조회  "+receipt(diag.getLong("backupAt",0)),15,ink,true),4,10);
-  long until=Poll.prefs(this).getLong("trialUntil",0);
-  if(until>System.currentTimeMillis()){
-   String code=Poll.prefs(this).getString("trialCode","");
-   pad(text(list,"이 기기 테스트 코드  "+code+"\n"+stamp(until)+"까지 유효 · 한국 시간",16,ink,true),4,10);
-   action(list,"코드 취소",v->{Poll.prefs(this).edit().remove("trialUntil").remove("trialCode").apply();draw();});
-  }else action(list,"이 기기 테스트 코드 만들기",v->{
-   if(!Poll.enabled(this)){toast("먼저 알림을 켜 주세요.");return;}
-   String code=UUID.randomUUID().toString().replace("-","").substring(0,12);
-   Poll.prefs(this).edit().putString("trialCode",code).putLong("trialUntil",System.currentTimeMillis()+7200000L).apply();
-   draw();
-  });
   JSONArray runs=data.optJSONArray("runs");
   if(runs==null||runs.length()==0){card("수집 기록 대기 중","새로고침으로 서버에 저장된 기록을 가져오세요.",null);return;}
   pad(text(list,"최근 수집 · 한국 시간",15,ink,true),2,9);
@@ -196,14 +185,6 @@ public class Main extends Activity {
    JSONObject r=runs.optJSONObject(i);String event=r.optString("event");
    card(stamp(r.optLong("time"))+"   "+("schedule".equals(event)?"예약 실행":"workflow_dispatch".equals(event)?"외부 요청":"push".equals(event)?"배포 실행":"기타 실행"),
     "목록 "+r.optInt("read")+"곳 · 본문 "+r.optInt("checked")+"건 · 미확인 "+r.optInt("skipped")+"건\n임상영양사 "+r.optInt("matches")+"건",null);
-  }
-  pad(text(list,"읽은 본문 예시 · 알림 대상과 별도",15,ink,true),2,9);
-  for(int i=0;i<sites.length();i++){
-   JSONObject site=sites.optJSONObject(i);JSONArray examples=site.optJSONArray("samples");
-   if(examples!=null)for(int j=0;j<examples.length();j++){
-    JSONObject r=examples.optJSONObject(j);
-    card(site.optString("name")+"  ↗",r.optString("title"),r.optString("url"));
-   }
   }
  }
  void draw(){
@@ -215,7 +196,7 @@ public class Main extends Activity {
    JSONObject site=sites.optJSONObject(i);String name=site.optString("name"),s=site.optString("status");
    if(!s.equals("첫 화면 조회")&&!s.equals("후보 발견"))issues++;
    int skip=site.optInt("skipped");
-   if(all&&name.contains(q))card(name+"   ↗",s+(site.has("checked")?" · 본문 "+site.optInt("checked")+"건":"")+(skip>0?"  ·  미확인 "+skip+"건":""),site.optString("source",site.optString("url")));
+   if(all&&name.contains(q))card(name+"   ↗",("첫 화면 조회".equals(s)?"조회 완료":s)+(skip>0?"  ·  미확인 "+skip+"건":""),site.optString("source",site.optString("url")));
 
    JSONArray rows=site.optJSONArray("rows");if(rows==null)continue;
    for(int j=0;j<rows.length();j++){
@@ -239,24 +220,23 @@ public class Main extends Activity {
     }
    }
   }
-  posts.setText("임상영양사 "+count);hospitals.setText("기관  "+sites.length());
+  posts.setText("공고  "+count);hospitals.setText("기관  "+sites.length());
   for(TextView tab:new TextView[]{posts,hospitals,history}){
    boolean selected=tab==(logs?history:all?hospitals:posts);bg(tab,selected?green:white,12);tab.setTextColor(selected?white:green);
   }
   query.setVisibility(logs?View.GONE:View.VISIBLE);
   long t=feed.optLong("time");boolean stale=t>0&&System.currentTimeMillis()-t>1500000;
   String stamp=stamp(t);
-  headline.setText(t==0?"첫 조회 준비 중":sites.length()+"개 기관 등록   ·   "+issues+"곳 확인 필요");
-  if(!all&&!logs)headline.setText("접수 마감까지 표시 · 한국 시간 기준");
-  JSONArray runs=feed.optJSONArray("runs");
-  JSONObject last=runs==null?null:runs.optJSONObject(0);
+  heading.setText(logs?"알림 설정":all?"기관별 현황":"임상영양사 채용공고");
+  if(!logs)query.setHint(all?"기관 검색":"병원명 또는 공고 검색");
   status.setTextColor(failed||stale?0xffa23d12:muted);
-  status.setText((failed?"연결 실패  ·  ":"")+(t==0?"저장된 목록 없음":"최근 수집  "+stamp+" KST"+(stale?"  ·  수집 지연":""))+
-   (last==null?"":"\n목록 "+last.optInt("read")+"곳 · 본문 "+last.optInt("checked")+"건 · 미확인 "+last.optInt("skipped")+"건"));
+  status.setText((failed?"연결 실패  ·  ":"")+(t==0?(loading?"불러오는 중…":"수집 기록 없음"):"최근 수집  "+stamp+(stale?"  ·  수집 지연":""))+
+   (issues>0&&!logs?"  ·  "+issues+"곳 확인 필요":""));
   if(logs)records(feed,sites);
-  if(!logs&&!all&&t>0&&(failed||stale))card("현재 공고 유무를 확인할 수 없어요","이전 수집 결과입니다. 수집 기록에서 최근 실행을 확인하세요.",null);
-  if(list.getChildCount()==0)card(t==0?(loading?"불러오는 중…":"공고를 가져오지 못했어요"):q.isEmpty()?"확인된 임상영양사 공고가 없어요":"검색 결과가 없어요",t==0?"네트워크 연결 후 다시 시도하세요.":q.isEmpty()?"기관별 현황에서 각 병원의 채용 페이지를 열 수 있어요.":"검색어나 선택한 탭을 확인해 주세요.",null);
-  if(!logs)action(list,"알림 설정 · 수집 기록  →",v->{logs=true;all=false;draw();});
-  pad(text(list,"첫 화면의 제목에 ‘임상영양사’가 포함된 공고를 모아요. 마감 시간이 없으면 마감일이 끝날 때까지 표시해요. 접수 여부는 원문을 확인해 주세요.",13,muted,false),4,12);
+  if(list.getChildCount()==0){
+   String message=t==0?(loading?"불러오는 중…":"새로고침해 주세요."):
+    failed||stale?"최신 공고를 확인할 수 없어요.":q.isEmpty()?"현재 확인된 공고가 없어요.":"검색 결과가 없어요.";
+   TextView empty=text(list,message,15,muted,false);empty.setGravity(Gravity.CENTER);pad(empty,12,36);
+  }
  }
 }
