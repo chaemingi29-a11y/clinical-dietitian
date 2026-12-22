@@ -34,6 +34,14 @@ async function test(){
  await sendJobs([{name:'병원',rows:[open]}],seen,m=>sent.push(m))
  assert.equal(sent[2].data.open,'true')
  assert.equal(sent[2].android.ttl,86400000)
+ const second={...r,title:'임상영양사 공고 2 · 23시 마감',url:'https://example.org/4'}
+ const pair=[{name:'병원',rows:[r,second]}]
+ await sendJobs(pair,seen,m=>sent.push(m))
+ await sendJobs(pair,seen,m=>sent.push(m))
+ assert.equal(sent.length,4)
+ assert.equal(sent[3].data.url,second.url)
+ assert(!require('./history').status(second.title).closed)
+ assert(require('./history').status('마감 임상영양사').closed)
  console.log('FCM mock PASS')
 }
 test()

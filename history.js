@@ -50,11 +50,16 @@ function eligible(row,now=Date.now()){
  if(!row.expiresAt&&row.posted)row.expiresAt=Date.parse(row.posted+'T00:00:00+09:00')+7*day
  return row.expiresAt>now
 }
+function closedTitle(title){
+ const clean=title.replace(/(?:\d{1,2}(?:시(?:\s*\d{1,2}분)?|:\d{2}|일)|\d{1,2}[./-]\d{1,2}\.?|오늘|내일|금일)\s*(?:접수\s*)?마감(?=\s|$|[)\]】])/g,'')
+ return /마감완료|접수\s*종료|(^|\s)마감(?!\s*[:：0-9])(\s|$)|D\+\d|종료된/.test(clean)
+}
 function status(title,body=''){
- const closed=/(?:접수|채용|모집|지원)\s*(?:완료|종료|마감)(?:되었습니다|됐습니다|입니다|함|[.!]|$)|^\s*(?:\[마감\]|마감(?:\s|$))|(?:^|\s)마감\s*$/m
+ const closed=/(?:접수|채용|모집|지원)\s*(?:완료|종료|마감)(?:되었습니다|됐습니다|입니다|함|[.!]|$)|^\s*\[마감\]/m
+ if(closedTitle(title))return {closed:true}
  const normalized=body.replace(/(접수\s*마감)\s*\n\s*(?=\d)/g,'$1 ')
  if(closed.test(title)||/(?:접수|채용|모집)(?:이|가)?\s*(?:종료|마감)(?:되었습니다|됐습니다|입니다)|채용(?:이)?\s*완료되었습니다|^[ \t]*[\[【]?(?:(?:접수|채용|모집|지원)[ \t]*(?:종료|마감)|채용[ \t]*완료|마감)[\]】]?[ \t]*$/m.test(normalized))return {closed:true}
  if(/접수\s*중|모집\s*중|진행\s*중|D-\d+/i.test(title))return {confirmedActive:true}
  return {}
 }
-module.exports={eligible,schedule,status}
+module.exports={eligible,schedule,status,closedTitle}
