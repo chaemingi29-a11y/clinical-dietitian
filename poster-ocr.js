@@ -45,4 +45,39 @@ async function societyPosterPeriod(page,posted){
   }
  }
 }
-module.exports={readPeriod,societyPosterPeriod}
+// Read images already rendered by the notice page, including embedded job descriptions.
+async function posterPeriod(page,posted){
+ const candidates=[]
+ for(const frame of page.frames()){
+  const images=frame.locator('img')
+  const items=await images.evaluateAll(nodes=>nodes.flatMap((img,index)=>{
+   if(img.closest('header,footer,nav,aside,[role="banner"]')||!img.getClientRects().length)return []
+   const width=img.naturalWidth||img.width,height=img.naturalHeight||img.height
+   if(width<240||height<120||width*height>12000000)return []
+   const label=[img.alt,img.id,img.currentSrc].join(' ')
+   if(/(?:logo|icon|sprite|로고)/i.test(label))return []
+   return [{index,area:width*height,priority:Number(!!img.closest('article,main,[role="main"]'))+2*Number(/공고|채용|poster|ANYBOARDVIEWIMAGE/i.test(label))}]
+  })).catch(()=>[])
+  for(const item of items)candidates.push({...item,image:images.nth(item.index)})
+ }
+ candidates.sort((a,b)=>b.priority-a.priority||b.area-a.area)
+ for(const {image} of candidates.slice(0,4)){
+  try{
+   await image.scrollIntoViewIfNeeded({timeout:2500})
+   const encoded=await image.evaluate(async img=>{
+    await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('image timeout')),3000))])
+    if(!img.naturalWidth||img.naturalWidth*img.naturalHeight>12000000)return
+    const canvas=document.createElement('canvas')
+    canvas.width=img.naturalWidth
+    canvas.height=img.naturalHeight
+    canvas.getContext('2d').drawImage(img,0,0)
+    try{return canvas.toDataURL('image/png').split(',')[1]}catch{return 'screenshot'}
+   })
+   if(!encoded)continue
+   const buffer=encoded==='screenshot'?await image.screenshot({timeout:3000}):Buffer.from(encoded,'base64')
+   const dates=await readPeriod(buffer,posted)
+   if(dates)return dates
+  }catch(error){console.warn('Poster OCR skipped',error.name)}
+ }
+}
+module.exports={readPeriod,societyPosterPeriod,posterPeriod}
