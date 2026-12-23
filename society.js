@@ -3,7 +3,7 @@ const name='한국임상영양학회'
 const compact=t=>t.replace(/\s/g,'')
 function classify(title,body,posted,now=Date.now()){
  const t=compact(title),b=body.replace(/[ \t\u00a0]/g,'')
- if(/수련영양사|연수영양사|수련생|교육생|모집종료|채용완료|접수종료|마감되었습니다/.test(t+b))return 'exclude'
+ if(/수련생|교육생|모집종료|채용완료|접수종료|마감되었습니다/.test(t+b))return 'exclude'
  if(!require('./week').titleMatch(t))return 'exclude'
  const dates=require('./history').schedule(title,body,posted,now)
  if(dates.open)return 'open'
@@ -27,7 +27,6 @@ async function collect(page,site){
   const url='https://p.korscn.or.kr/main/sub.html?Mode=view&boardID=www15&num='+id+'&page=1'
   const row={title:item.title,url,clinical:true,...require('./history').schedule(item.title,'',item.posted),...require('./history').status(item.title)}
   rows.push(row)
-  if(/수련영양사|연수영양사/.test(item.title)){rows.pop();continue}
   try{
    const r=await page.goto(item.url,{waitUntil:'domcontentloaded',timeout:15000})
    if(!r?.ok()){skipped++;continue}
