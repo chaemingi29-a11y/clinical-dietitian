@@ -47,7 +47,7 @@ function merge(current,previous,now=Date.now()){
    if(row.closed)dates.closed=true
    else if(row.confirmedActive)delete dates.closed
    periods[id]=dates
-   const expiresAt=cutoff(dates)
+   const expiresAt=cutoff(dates)??(!dates.open&&Number.isFinite(posted)?posted+7*86400000:undefined)
    if(dates.archived||dates.closed||expiresAt<=now){entries.delete(id);continue}
    const prior=entries.get(id)
    entries.set(id,{title:row.title,url:row.url,clinical:true,firstSeen:start,expiresAt,...dates,
