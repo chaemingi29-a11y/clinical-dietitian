@@ -1,4 +1,4 @@
-﻿function candidate(title){
+function candidate(title){
  const s=title.replace(/\s/g,'')
  if(/글로벌네비게이션|채용절차\/FAQ|병원소개.*인사제도.*(?:자주묻는질문|채용프로세스)/.test(s))return false
  if(/접수종료|접수마감(?![:：0-9])|채용마감(?![:：0-9])|마감완료|합격자|결과발표|D\+\d|^마감/.test(s)||/(^|\s)마감(?!\s*[:：0-9])(\s|$)/.test(title))return false
@@ -51,11 +51,14 @@ async function clinicalOnly(page,rows,board){
  await detail.waitForTimeout(1200)
  if(!response?.ok()||!detailURL(detail.url(),page.url(),board)){skipped++;continue}
  const body=await detail.locator('body').innerText({timeout:3000})
- if(!body.trim()){skipped++;continue}
  const registration=body.match(/(?:등록일|게시일|작성일)\s*[:：]?\s*(20\d\d)[.\/-](\d{1,2})[.\/-](\d{1,2})/)
  row.posted=registration?[registration[1],registration[2].padStart(2,'0'),registration[3].padStart(2,'0')].join('-'):raw.posted
- const period=require('./history').schedule(raw.title,body,row.posted)
+ let period=require('./history').schedule(raw.title,body,row.posted)
  Object.assign(row,require('./history').status(raw.title,body))
+ if(!period.deadline&&!period.open&&!row.closed){
+  period=await require('./poster-ocr').posterPeriod(detail,row.posted)||period
+ }
+ if(!body.trim()&&!period.deadline&&!period.open){skipped++;continue}
  if(period.deadline||period.open){
   if(period.open){delete row.deadline;delete row.endTime;delete row.expiresAt}
   else delete row.open
