@@ -1,4 +1,4 @@
-﻿const {matches}=require('./clinical')
+const {matches}=require('./clinical')
 const name='한국임상영양학회'
 const compact=t=>t.replace(/\s/g,'')
 function classify(title,body,posted,now=Date.now()){
@@ -32,8 +32,16 @@ async function collect(page,site){
    if(!r?.ok()){skipped++;continue}
    await page.waitForFunction(()=>document.body.innerText.includes('등록일')&&document.body.innerText.length>500,null,{timeout:8000})
    const body=(await page.locator('body').innerText()).split('등록일').slice(1).join('등록일').split('\n').slice(1).join('\n')
-   const state=classify(item.title,body,item.posted)
-   const dates=require('./history').schedule(item.title,body,item.posted)
+   let state=classify(item.title,body,item.posted)
+   let dates=require('./history').schedule(item.title,body,item.posted)
+   if(state==='unknown'&&!dates.deadline&&!dates.open){
+    const poster=await require('./poster-ocr').societyPosterPeriod(page,item.posted)
+    if(poster){
+     dates=poster
+     state=Date.now()>=dates.expiresAt?'closed':'active'
+     console.log('Poster OCR',id,dates.startDate,dates.deadline)
+    }
+   }
    if(dates.open){delete row.deadline;delete row.endTime;delete row.expiresAt}
    if(dates.deadline)delete row.open
    Object.assign(row,dates)
