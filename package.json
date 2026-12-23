@@ -1,7 +1,11 @@
 {
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/kor": "1.0.0",
     "firebase-admin": "^14.6.0",
     "playwright-core": "^1.66.0",
+    "sharp": "0.35.6",
+    "tesseract.js": "7.0.0",
     "web-push": "^4.0.0"
   }
 }
