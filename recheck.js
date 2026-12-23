@@ -2,7 +2,7 @@ const {schedule,status}=require('./history')
 const {detailURL}=require('./clinical')
 const {titleMatch}=require('./week')
 
-async function read(browser,site,url){
+async function read(browser,site,url,row){
  const page=await browser.newPage({locale:'ko-KR'})
  try{
   const origin=new URL(url).origin
@@ -13,9 +13,15 @@ async function read(browser,site,url){
   })
   const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:18000})
   if(!res?.ok())return
-  await page.waitForFunction(()=>/임상\s*영양\s*사|마감되었습니다|종료되었습니다/.test(document.body?.innerText||''),null,{timeout:8000})
+  await page.waitForFunction(()=>/영양\s*사|마감되었습니다|종료되었습니다/.test(document.body?.innerText||'')||document.querySelector('article img,main img'),null,{timeout:8000})
   if(detailURL(page.url(),site.url,site.source)!==url)return
-  return await page.locator('body').innerText({timeout:3000})
+  const body=await page.locator('body').innerText({timeout:3000})
+  const dates=schedule('',body,row.posted)
+  if(!dates.deadline&&!dates.open&&!status('',body).closed){
+   const poster=await require('./poster-ocr').posterPeriod(page,row.posted)
+   if(poster)return body+'\n'+row.title+'\n접수기간 '+poster.startDate+' ~ '+poster.deadline
+  }
+  return body
  }finally{await page.close()}
 }
 
@@ -34,11 +40,11 @@ async function refresh(browser,sites,previous=[],fetchBody=read){
    present.add(row.url)
    tasks.push(async()=>{
     try{
-     const body=await fetchBody(browser,site,url)
+     const body=await fetchBody(browser,site,url,row)
      if(!body)throw Error('No detail')
      const text=site.name==='한국임상영양학회'?body.split('등록일').at(-1):body
      const flags=status('',body)
-     if(!/임상\s*영양\s*사/.test(body)&&!flags.closed)throw Error('Unexpected page')
+     if(!/영양\s*사/.test(body)&&!flags.closed)throw Error('Unexpected page')
      const period=schedule('',text,row.posted)
      const next={clinical:true,title:row.title,url:row.url,posted:row.posted,...period,...flags}
      site.rows??=[]
