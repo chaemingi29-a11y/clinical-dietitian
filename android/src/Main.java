@@ -108,19 +108,7 @@ public class Main extends Activity {
   if(!Poll.enabled(this)){settings();return;}
   toast("알림을 켰어요.");draw();load();
  }
- String period(JSONObject r){
-  String start=r.optString("startDate"),end=r.optString("deadline");
-  String from=start.isEmpty()?"":start.replace('-','.')+(r.optString("startTime").isEmpty()?"":" "+r.optString("startTime"))+" ~ ";
-  if(end.isEmpty())return "접수기간  "+from+(r.optBoolean("open")?"채용 시까지":"마감일 미확인");
-  java.time.LocalDate today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
-  String left="";
-  try{
-   long days=java.time.temporal.ChronoUnit.DAYS.between(today,java.time.LocalDate.parse(end));
-   left=days==0?"오늘 마감":days>0?"D-"+days:"마감";
-  }catch(java.time.DateTimeException ignored){}
-  return (from.isEmpty()?"접수 마감  ":"접수기간  ")+from+end.replace('-','.')+
-   (r.optString("endTime").isEmpty()?"":" "+r.optString("endTime"))+"  ·  "+left;
- }
+ String period(JSONObject r){return RecruitmentPeriod.format(r);}
  void card(String title,String sub,String url){
   LinearLayout row=box(list,false);bg(row,white,16);pad(row,16,15);
   text(row,title,16,ink,true);if(!sub.isEmpty()){gap(row,5);text(row,sub,13,muted,false);}
