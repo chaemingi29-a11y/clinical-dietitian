@@ -2,14 +2,14 @@ const assert=require('node:assert/strict')
 const {merge}=require('./week')
 const day=86400000,t=Date.parse('2026-12-20T00:00:00+09:00')
 const a={clinical:true,title:'임상영양사 채용',url:'https://example.org/1',deadline:'2026-12-21'}
-const b={...a,title:'임상 영양사 모집',url:'https://example.org/2',deadline:'2027-01-05',endTime:'17:00'}
+const b={...a,title:'영양사 모집',url:'https://example.org/2',deadline:'2027-01-05',endTime:'17:00'}
 let state={}
 function run(time,rows){
  const sites=[{name:'병원',rows}]
  state={sites,...merge(sites,state,time),time}
  return sites[0].rows.map(x=>x.url)
 }
-assert.deepEqual(run(t,[a,{...b,title:'영양사 모집'}]),[a.url])
+assert.deepEqual(run(t,[a,{...b,title:'조리원 모집'}]),[a.url])
 assert.deepEqual(run(t+day,[b]),[b.url,a.url])
 assert.deepEqual(run(t+2*day-1),[b.url,a.url])
 assert.deepEqual(run(t+2*day),[b.url])
