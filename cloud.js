@@ -18,7 +18,7 @@ async function deliver(current,secret,seen,send=(...a)=>push.sendNotification(..
  await once(hash(publicKey),(android?'안드로이드':'아이폰')+' 서버 알림이 연결됐어요.','영양사 채용노트',origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
  for(const site of current)for(const r of site.rows||[]){
  if(!r.clinical||!active(r))continue
- await once(hash((android?publicKey:'')+site.name+r.title.replace(/D-\d+|D-Day|\s/g,'')),r.title,site.name,r.url||origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
+ await once(hash((android?publicKey:'')+site.name+r.title.replace(/D-\d+|D-Day|\s/g,'')),r.title+' · '+require('./docs/period')(r),site.name,r.url||origin+'/'+process.env.GITHUB_REPOSITORY.split('/')[1]+'/')
  }
 }
 async function main(){

@@ -6,7 +6,7 @@ function cutoff(row){
 }
 function titleMatch(title){
  const t=title.replace(/\s/g,'')
- return t.includes('영양사')&&!/^\[본문확인|합격자|결과발표|수련생|교육생/.test(t)
+ return t.includes('임상영양사')&&!/^\[본문확인|합격자|결과발표|수련생|교육생/.test(t)
 }
 function key(site,row){
  const identity=row.url||row.title.replace(/D-\d+|D-Day|\s/g,'')

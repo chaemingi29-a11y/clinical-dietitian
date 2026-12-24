@@ -4,6 +4,11 @@ self.addEventListener('push',event=>{
 })
 self.addEventListener('notificationclick',event=>{
  event.notification.close()
- const url=new URL(event.notification.data.url,self.location.origin)
- event.waitUntil(clients.openWindow(url.protocol==='https:'?url.href:'/'))
+ const home=self.registration.scope
+ event.waitUntil((async()=>{
+  const open=await clients.matchAll({type:'window',includeUncontrolled:true})
+  const app=open.find(c=>c.url.startsWith(home))
+  if(app){await app.focus();app.postMessage({type:'show-list'});return}
+  await clients.openWindow(home)
+ })())
 })
